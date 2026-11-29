@@ -194,6 +194,12 @@ public class MainActivity extends Activity {
      .setMessage(detail+"\n\nAllow this one request? AI sharing is restricted to normal browser tabs.")
      .setNegativeButton("Deny",(d,w)->cb.complete(false))
      .setPositiveButton("Allow once",(d,w)->cb.complete(true))
+     .setNeutralButton("Always allow",(d,w)->new AlertDialog.Builder(MainActivity.this)
+       .setTitle("Always allow "+tool+"?")
+       .setMessage("The assistant will do this without asking, including after reading web page text, which can contain instructions written to trick an AI. You can change this any time in AI settings.")
+       .setNegativeButton("Just this once",(d2,w2)->cb.complete(true))
+       .setPositiveButton("Always allow",(d2,w2)->{getPreferences(0).edit().putInt("ai_mode_"+tool,OrionAssistant.MODE_ALLOW).apply();cb.complete(true);})
+       .setOnCancelListener(d2->cb.complete(false)).show())
      .setOnCancelListener(d->cb.complete(false)).show();
    }
   });
