@@ -32,6 +32,7 @@ jobs:
           apt-get install -y --no-install-recommends zlib1g-dev libuv1-dev libzip-dev libsqlite3-dev libpugixml-dev
           git clone --depth 1 https://github.com/getml/reflect-cpp /tmp/reflect-cpp
           cmake -S /tmp/reflect-cpp -B /tmp/reflect-cpp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DREFLECTCPP_BUILD_TESTS=OFF -DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON
+          cmake --build /tmp/reflect-cpp/build -j"$(nproc)"
           cmake --install /tmp/reflect-cpp/build
           mkdir -p platforms/linux/app/src/core_module/third_party
           git clone --depth 1 https://github.com/ianlancetaylor/libbacktrace platforms/linux/app/src/core_module/third_party/libbacktrace
