@@ -79,7 +79,7 @@ class AssistantContracts(unittest.TestCase):
     def test_incognito_and_lifecycle_guards(self):
         self.assertIn('void openIncognito(){\n  if(assistant!=null)assistant.stop();',MAIN)
         self.assertIn('boolean aiCanControl(){return aiInForeground&&!geckoIncognito',MAIN)
-        self.assertIn('void onDestroy(){if(assistant!=null)assistant.stop();',MAIN)
+        self.assertIn('if(assistant!=null)assistant.stop();UpdateChecker.listener=null;',MAIN)
         self.assertIn("Close Incognito before using the assistant",MAIN)
 
     def test_consent_before_first_send_and_visible_indicator(self):

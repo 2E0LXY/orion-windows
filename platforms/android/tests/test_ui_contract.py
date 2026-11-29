@@ -465,7 +465,7 @@ class OrionUpdaterContract(unittest.TestCase):
     def test_checks_are_rate_limited_and_can_be_disabled(self):
         check = method("void checkForUpdates(boolean manual)", "void installUpdate()")
         self.assertIn('getBoolean("update_check",true)', check)
-        self.assertIn("12L*3600*1000", check)
+        self.assertIn("5L*60*1000", check)
         self.assertIn('toggle(panel,"Check for Orion updates automatically","update_check",true)', SOURCE)
 
     def test_manifest_declares_install_permission_and_private_receiver(self):
