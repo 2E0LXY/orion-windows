@@ -35,6 +35,23 @@ public class MainActivity extends Activity {
  address=new EditText(this);address.setSingleLine(true);address.setTextSize(15);address.setTextColor(0xfff1f5f9);address.setHintTextColor(0xffb9c6da);address.setHint("Search or enter address");address.setContentDescription("Address and search");address.setInputType(17);address.setImeOptions(EditorInfo.IME_ACTION_GO);address.setPadding(dp(16),0,dp(12),0);address.setBackground(round(0xff293344,24));bar.addView(address,new LinearLayout.LayoutParams(0,dp(48),1));
  address.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_GO){submit();return true;}return false;});
  button("go","Open address",()->submit(),false);
+
+ urlTools=new HorizontalScrollView(this);urlTools.setVisibility(View.GONE);urlTools.setHorizontalScrollBarEnabled(false);
+ LinearLayout utl=new LinearLayout(this);utl.setPadding(dp(8),dp(2),dp(8),dp(2));urlTools.addView(utl);
+ String[] ul={"Clear","Copy","Paste","Open in new tab"};
+ for(String lab:ul){
+  Button ub=new Button(this);ub.setAllCaps(false);ub.setText(lab);ub.setTextSize(13);ub.setMinWidth(0);ub.setFocusable(false);ub.setFocusableInTouchMode(false);
+  ub.setOnClickListener(v->{
+   android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+   if(lab.equals("Clear")){address.setText("");}
+   else if(lab.equals("Copy")){cm.setPrimaryClip(android.content.ClipData.newPlainText("address",address.getText().toString()));Toast.makeText(this,"Copied",Toast.LENGTH_SHORT).show();}
+   else if(lab.equals("Paste")){if(cm.hasPrimaryClip()&&cm.getPrimaryClip().getItemCount()>0){CharSequence t=cm.getPrimaryClip().getItemAt(0).coerceToText(this);int st=Math.max(0,address.getSelectionStart()),en=Math.max(0,address.getSelectionEnd());address.getText().replace(Math.min(st,en),Math.max(st,en),t);}}
+   else{String t=address.getText().toString().trim();if(!t.isEmpty()){newTab();navigate(t);address.clearFocus();}}
+  });
+  utl.addView(ub,new LinearLayout.LayoutParams(-2,dp(40)));
+ }
+ root.addView(urlTools,root.indexOfChild((View)address.getParent()));
+ address.setOnFocusChangeListener((v,has)->{if(urlTools!=null)urlTools.setVisibility(has&&!aiAddr?View.VISIBLE:View.GONE);});
  navigation=new LinearLayout(this);navigation.setGravity(Gravity.CENTER_VERTICAL);root.addView(navigation,new LinearLayout.LayoutParams(-1,dp(56)));bar=navigation;
  aiBanner=new TextView(this);
  aiBanner.setText("AI ASSISTANT WORKING · TAP TO OPEN OR STOP");
@@ -327,13 +344,13 @@ public class MainActivity extends Activity {
     }
    }
   });
-  aiFab.setOnClickListener(v->aiChatPanel());
+  aiFab.setOnClickListener(v->aiToggleMode());
  }
  void updateAiFab(){
   if(aiFab==null)return;
   SharedPreferences prefs=getPreferences(0);
   String p=prefs.getString("ai_provider",OrionAssistant.ANTHROPIC);
-  boolean ok=prefs.getBoolean("ai_verified_"+p,false)&&OrionAssistant.hasKey(prefs,p)&&!geckoIncognito&&!(aiPanel!=null&&aiPanel.isShowing());
+  boolean ok=prefs.getBoolean("ai_verified_"+p,false)&&OrionAssistant.hasKey(prefs,p)&&!geckoIncognito;
   aiFab.setVisibility(ok?View.VISIBLE:View.GONE);
  }
  void aiVerifyKey(String p,String key,LinearLayout cfg){
@@ -360,7 +377,7 @@ public class MainActivity extends Activity {
   String key=OrionAssistant.loadKey(prefs,p);
   if(key==null){Toast.makeText(this,"Add your API key first",Toast.LENGTH_LONG).show();return;}
   if(task.isEmpty()||assistant.running())return;
-  Runnable go=()->{if(started!=null)started.run();assistant.start(p,aiModelFor(p),key,task);updateAiBanner();};
+  Runnable go=()->{if(started!=null)started.run();if(aiPanel==null||!aiPanel.isShowing())aiChatPanel();assistant.start(p,aiModelFor(p),key,task);updateAiBanner();};
   if(prefs.getBoolean("ai_consent_"+p,false)){go.run();return;}
   new AlertDialog.Builder(this).setTitle("Send data to "+name+"?").setMessage("Your task and any page content you approve will be sent to "+name+" using your API key and your account\'s terms. Orion never sees your key or data.").setNegativeButton("Cancel",null).setPositiveButton("I understand",(d,i)->{prefs.edit().putBoolean("ai_consent_"+p,true).apply();go.run();}).show();
  }
@@ -431,44 +448,53 @@ public class MainActivity extends Activity {
   },"orion-models-refresh").start();
   return r;
  }
+ // AI mode lives in the address bar: tap the AI button, type, Enter. No pop-up input.
+ void aiToggleMode(){
+  if(aiAddr){aiExitMode();return;}
+  if(assistant==null)assistant=newAssistant();
+  String typedNow=address.getText().toString().trim();
+  String shownUrl=geckoActive?geckoAddress:String.valueOf(current().getUrl());
+  final String pendingAsk=(!typedNow.isEmpty()&&(address.hasFocus()||!typedNow.equals(shownUrl)))?typedNow:null;
+  aiSavedAddr=pendingAsk!=null?shownUrl:address.getText().toString();aiSavedHint=String.valueOf(address.getHint());aiAddr=true;
+  address.setHint("Ask Orion AI… (Enter to send, AI button to exit)");address.setText("");
+  if(urlTools!=null)urlTools.setVisibility(View.GONE);
+  if(aiFab!=null)aiFab.setAlpha(1f);
+  if(pendingAsk!=null)aiSubmit(pendingAsk,null);
+  else{address.requestFocus();InputMethodManager imm=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);imm.showSoftInput(address,0);}
+ }
+ void aiExitMode(){
+  if(!aiAddr)return;
+  aiAddr=false;address.setHint(aiSavedHint);address.setText(aiSavedAddr);
+  if(aiPanel!=null&&aiPanel.isShowing())aiPanel.dismiss();
+  address.clearFocus();
+ }
+ // Compact answer card, shown only once a request is running; sits above the address bar.
  void aiChatPanel(){
   if(assistant==null)assistant=newAssistant();
   if(aiPanel!=null&&aiPanel.isShowing())return;
   Dialog d=new Dialog(this,android.R.style.Theme_Material_Dialog_NoActionBar);
   aiPanel=d;
-  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(14),dp(10),dp(14),dp(10));page.setBackground(round(0xf5171d28,20));
+  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(14),dp(8),dp(14),dp(8));page.setBackground(round(0xf5171d28,16));
   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
-  TextView title=new TextView(this);title.setText("Orion AI");title.setTextSize(18);title.setTextColor(0xfff1f5f9);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  Button gear=new Button(this);gear.setAllCaps(false);gear.setText("Settings");gear.setContentDescription("AI settings");gear.setOnClickListener(v->{d.dismiss();aiConnectSettings();});head.addView(gear,new LinearLayout.LayoutParams(-2,dp(44)));
-  Button x=new Button(this);x.setAllCaps(false);x.setText("✕");x.setContentDescription("Close AI panel");x.setOnClickListener(v->d.dismiss());head.addView(x,new LinearLayout.LayoutParams(dp(48),dp(44)));
+  TextView title=new TextView(this);title.setTextSize(14);title.setTextColor(0xffb9c6da);
+  String pp=getPreferences(0).getString("ai_provider",OrionAssistant.ANTHROPIC);title.setText(OrionAssistant.providerName(pp)+" · "+aiModelFor(pp));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  Button gear=new Button(this);gear.setAllCaps(false);gear.setText("Settings");gear.setOnClickListener(v->{d.dismiss();aiConnectSettings();});head.addView(gear,new LinearLayout.LayoutParams(-2,dp(40)));
+  Button x=new Button(this);x.setAllCaps(false);x.setText("✕");x.setContentDescription("Hide answer");x.setOnClickListener(v->d.dismiss());head.addView(x,new LinearLayout.LayoutParams(dp(44),dp(40)));
   page.addView(head);
-  page.addView(aiPickers(d));
   ScrollView scroll=new ScrollView(this);
-  TextView transcriptView=new TextView(this);transcriptView.setTextSize(15);transcriptView.setTextColor(0xfff1f5f9);transcriptView.setTextIsSelectable(true);transcriptView.setPadding(dp(4),dp(6),dp(4),dp(6));scroll.addView(transcriptView);
+  TextView tv=new TextView(this);tv.setTextSize(15);tv.setTextColor(0xfff1f5f9);tv.setTextIsSelectable(true);tv.setPadding(dp(2),dp(4),dp(2),dp(4));scroll.addView(tv);
   page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  TextView statusView=new TextView(this);statusView.setTextSize(13);statusView.setTextColor(0xffb9c6da);page.addView(statusView);
-  HorizontalScrollView chipScroll=new HorizontalScrollView(this);LinearLayout chips=new LinearLayout(this);chipScroll.addView(chips);
-  for(String[] chip:new String[][]{{"Summarise page","Summarise the page I am currently viewing."},{"Key points","List the key points of the current page as bullets."},{"What is this site?","Tell me what this website is and whether anything looks suspicious."}}){
-   Button c=new Button(this);c.setAllCaps(false);c.setText(chip[0]);c.setTextSize(13);c.setOnClickListener(v->aiSubmit(chip[1],null));chips.addView(c,new LinearLayout.LayoutParams(-2,dp(44)));
-  }
-  page.addView(chipScroll);
-  Button send=new Button(this);send.setAllCaps(false);send.setText("Stop");send.setVisibility(View.GONE);
-  page.addView(send,new LinearLayout.LayoutParams(-1,dp(44)));
+  Button stop=new Button(this);stop.setAllCaps(false);stop.setText("Stop");stop.setVisibility(View.GONE);
+  stop.setOnClickListener(v->{if(assistant.running()){assistant.stop();updateAiBanner();}});
+  page.addView(stop,new LinearLayout.LayoutParams(-1,dp(40)));
   aiRefresh=()->{
-   String t=assistant.transcript();
-   transcriptView.setText(t.isEmpty()?"Type in the address bar above to ask a question or tell me what to do. I ask before each browser action unless you changed that in Settings.":t);
-   statusView.setText(assistant.running()?"Working…":"");
-   send.setVisibility(assistant.running()?View.VISIBLE:View.GONE);
+   tv.setText(assistant.transcript());
+   stop.setVisibility(assistant.running()?View.VISIBLE:View.GONE);
    scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
   };
   aiRefresh.run();
-  send.setOnClickListener(v->{if(assistant.running()){assistant.stop();updateAiBanner();}});
-  d.setOnDismissListener(x2->{aiRefresh=null;aiAddr=false;address.setHint(aiSavedHint);address.setText(aiSavedAddr);updateAiFab();});
-  String typedNow=address.getText().toString().trim();
-  String shownUrl=geckoActive?geckoAddress:String.valueOf(current().getUrl());
-  final String pendingAsk=(!typedNow.isEmpty()&&(address.hasFocus()||!typedNow.equals(shownUrl)))?typedNow:null;
-  aiSavedAddr=pendingAsk!=null?shownUrl:address.getText().toString();aiSavedHint=String.valueOf(address.getHint());aiAddr=true;
-  address.setHint("Ask Orion AI… (Enter to send)");address.setText("");
+  d.setOnDismissListener(x2->{aiRefresh=null;});
   d.setContentView(page);
   Window w=d.getWindow();
   w.setBackgroundDrawable(new ColorDrawable(0));
@@ -477,19 +503,15 @@ public class MainActivity extends Activity {
   d.setCanceledOnTouchOutside(false);
   d.show();
   int sh=getResources().getDisplayMetrics().heightPixels;
-  int ph=Math.round(sh*0.42f);
+  int ph=Math.round(sh*0.34f);
   View ab=(View)address.getParent();
   int[] al=new int[2];ab.getLocationOnScreen(al);
   boolean barAtBottom=al[1]>sh/2;
   w.setLayout(-1,ph);
-  w.setGravity(Gravity.TOP);
   WindowManager.LayoutParams wl=w.getAttributes();
-  wl.y=barAtBottom?Math.max(0,al[1]-ph):al[1]+ab.getHeight();
+  if(barAtBottom){w.setGravity(Gravity.BOTTOM);wl.y=Math.max(0,sh-al[1]);}
+  else{w.setGravity(Gravity.TOP);wl.y=al[1]+ab.getHeight();}
   w.setAttributes(wl);
-  address.requestFocus();
-  if(pendingAsk!=null)address.post(()->aiSubmit(pendingAsk,null));
-  w.setGravity(Gravity.BOTTOM);
-  updateAiFab();
  }
 
  String installedVersion(){try{android.content.pm.PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),0);return "Version "+p.versionName+" · Build "+(Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode);}catch(Exception e){return "Version unavailable";}}
@@ -549,6 +571,7 @@ public class MainActivity extends Activity {
   }
   return super.dispatchTouchEvent(event);
  }
+ HorizontalScrollView urlTools;
  boolean aiAddr=false;String aiSavedAddr="",aiSavedHint="";
  void submit(){if(aiAddr){String q=address.getText().toString().trim();if(!q.isEmpty())aiSubmit(q,()->address.setText(""));return;}navigate(address.getText().toString());address.clearFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);}
  Button button(String glyph,String label,Runnable r,boolean weight){Button b=new Button(this);b.setText("");b.setContentDescription(label);b.setTooltipText(label);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(0,0,0,0);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,24)));b.setCompoundDrawables(null,new Glyph(glyph),null,null);b.setGravity(Gravity.CENTER);b.setPadding(0,dp(12),0,0);bar.addView(b,new LinearLayout.LayoutParams(weight?0:dp(48),dp(48),weight?1:0));b.setOnClickListener(v->r.run());return b;}
