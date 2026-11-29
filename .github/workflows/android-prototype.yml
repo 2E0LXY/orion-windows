@@ -112,7 +112,7 @@ jobs:
           echo "Direct APK: https://github.com/${GITHUB_REPOSITORY}/releases/download/${latest_tag}/Orion-Browser-Android-test.apk"
       # Claude integration build: separate prerelease tag so the chatgpt android-latest-test channel is never overwritten.
       - name: Publish Claude integration test APK
-        if: github.event_name == 'push' && github.ref == 'refs/heads/claude/android-test-integration'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/claude/android-ai-control'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
