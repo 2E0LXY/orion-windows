@@ -1,0 +1,59 @@
+name: OrionX Windows native (CEF only)
+on:
+  push:
+    branches: [claude/desktop-builds]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      VCPKG_ROOT: ${{ github.workspace }}\external\vcpkg
+      VCPKG_DEFAULT_TRIPLET: x64-windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Layout (external/orion-gtk is the Linux tree; WebKit is not used)
+        shell: cmd
+        run: |
+          if exist external\orion-gtk rmdir /s /q external\orion-gtk
+          mklink /J external\orion-gtk platforms\linux
+          dir external\orion-gtk\app\src\core_module | findstr /i CMakeLists
+      - name: vcpkg at the pinned baseline
+        shell: pwsh
+        run: |
+          git clone https://github.com/microsoft/vcpkg external/vcpkg
+          git -C external/vcpkg checkout 071f676f662b8d36a2f1762c63516e60b99d375b
+          & external/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+      - name: Drop WebKit from the manifest and unpin the MSVC toolset
+        shell: pwsh
+        run: |
+          $m = Get-Content vcpkg.json -Raw | ConvertFrom-Json
+          $m.dependencies = @($m.dependencies | Where-Object { $_ -ne 'webkit-win' })
+          $m | ConvertTo-Json -Depth 8 | Set-Content vcpkg.json
+          (Get-Content triplets/x64-windows.cmake) | Where-Object { $_ -notmatch 'VCPKG_PLATFORM_TOOLSET_VERSION' } | Set-Content triplets/x64-windows.cmake
+          Get-Content vcpkg.json
+      - name: vcpkg install (native dependencies)
+        shell: cmd
+        run: external\vcpkg\vcpkg.exe install --triplet x64-windows --x-install-root=vcpkg_installed --overlay-ports=ports --overlay-triplets=triplets
+      - name: Configure core module (same flags as noenv_update_core_module.bat)
+        shell: cmd
+        run: |
+          set SRC=%CD%\external\orion-gtk\app\src\core_module
+          cmake --fresh -S "%SRC%" -B "%SRC%\build\core_module" -G "Visual Studio 18 2026" -A x64 -DCMAKE_INSTALL_PREFIX="%SRC%\build\install" -DCMAKE_PREFIX_PATH="%CD%\vcpkg_installed\x64-windows" -DCMAKE_CXX_FLAGS="/utf-8 /EHsc" -DCMAKE_C_FLAGS="/utf-8" -DORION_USE_SYSTEM_DEPS=ON -DORION_COMMON_BUILD_SHARED=OFF -DORION_CORE_BUILD_SHARED=OFF -DORION_SYNC_BUILD_SHARED=OFF
+      - name: Build core module libraries
+        shell: cmd
+        run: |
+          set B=%CD%\external\orion-gtk\app\src\core_module\build\core_module
+          cmake --build "%B%" --target orion_core_codegen --config Release
+          cmake --build "%B%" --target orion_common orion_core orion_sync orion_net --config Release -- /m
