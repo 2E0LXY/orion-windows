@@ -19,6 +19,7 @@ namespace Orion
         /// ViewModel for data binding.
         /// </summary>
         public MainWindowViewModel ViewModel { get; }
+        private Orion.Ai.AiController? _ai;
 
         /// <summary>
         /// Reference to the parent Window for native interop (e.g., getting HWND).
@@ -66,6 +67,7 @@ namespace Orion
                 (int)SidebarPage.windows);
 
             InitializeComponent();
+            _ai = new Orion.Ai.AiController(this, RootGrid);
             InitializeTabTracking();
             InitializeTabGroupContextMenus();
             RegisterKeyboardAccelerators();

@@ -31,3 +31,8 @@ Android: CI-built, device-untested. Windows/Linux: not buildable on free CI (nee
 - Wired into `main_window` (overlay + create/destroy) and `app/CMakeLists.txt` (json-glib, libsoup3).
 - Compiled standalone against GTK 4.14 / libsoup 3.4 / json-glib / libsecret; allowlist and scrub checks run. NOT built inside the full app (needs WebKit + GTK 4.18 + libadwaita 1.7) and not run.
 - Gaps vs Android: "tabs" tool reports the current tab only; the button uses a ring plus "AI" until the Orion logo resource is wired; settings is a plain window, not AdwPreferencesDialog.
+
+## Windows status (claude/desktop-builds)
+- `Orion/Services/Ai/`: `OrionAssistant.cs` (providers, loop, model list, allowlist), `AiStore.cs` (Credential Locker + settings JSON), `AiController.cs` (floating button, chat panel, settings dialog, browser tools). Attached in `MainWindowContent` right after `InitializeComponent()`.
+- No .NET SDK or Windows toolchain was available: NOT compiled, NOT run. Expect compile fixes on first build.
+- Gaps: (1) the backend only has fire-and-forget `ExecuteJavaScript`, so page results travel through the tab title (interim; replace with an evaluate-with-result export); (2) no private-window flag exists in the Windows UI layer, `AiController.IsPrivateWindow` must be wired to it before release; (3) button uses a ring plus "AI", not the Orion logo; (4) `tabs` lists the active group only.
