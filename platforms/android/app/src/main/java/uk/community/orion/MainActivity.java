@@ -446,30 +446,29 @@ public class MainActivity extends Activity {
    Button c=new Button(this);c.setAllCaps(false);c.setText(chip[0]);c.setTextSize(13);c.setOnClickListener(v->aiSubmit(chip[1],null));chips.addView(c,new LinearLayout.LayoutParams(-2,dp(44)));
   }
   page.addView(chipScroll);
-  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
-  EditText input=new EditText(this);input.setHint("Ask, or tell it what to do in the browser");input.setTextColor(0xfff1f5f9);input.setHintTextColor(0xffb9c6da);input.setMaxLines(3);input.setBackground(round(0xff293344,14));input.setPadding(dp(14),dp(8),dp(14),dp(8));
-  row.addView(input,new LinearLayout.LayoutParams(0,-2,1));
-  Button send=new Button(this);send.setAllCaps(false);row.addView(send,new LinearLayout.LayoutParams(-2,dp(48)));
-  page.addView(row);
+  Button send=new Button(this);send.setAllCaps(false);send.setText("Stop");send.setVisibility(View.GONE);
+  page.addView(send,new LinearLayout.LayoutParams(-1,dp(44)));
   aiRefresh=()->{
    String t=assistant.transcript();
-   transcriptView.setText(t.isEmpty()?"Ask a question about the page you are on, or tell me what to do. I ask before each browser action unless you changed that in Settings.":t);
+   transcriptView.setText(t.isEmpty()?"Type in the address bar above to ask a question or tell me what to do. I ask before each browser action unless you changed that in Settings.":t);
    statusView.setText(assistant.running()?"Working…":"");
-   send.setText(assistant.running()?"Stop":"Send");
+   send.setVisibility(assistant.running()?View.VISIBLE:View.GONE);
    scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
   };
   aiRefresh.run();
-  send.setOnClickListener(v->{if(assistant.running()){assistant.stop();updateAiBanner();}else aiSubmit(input.getText().toString().trim(),()->input.setText(""));});
-  d.setOnDismissListener(x2->{aiRefresh=null;updateAiFab();});
+  send.setOnClickListener(v->{if(assistant.running()){assistant.stop();updateAiBanner();}});
+  d.setOnDismissListener(x2->{aiRefresh=null;aiAddr=false;address.setHint(aiSavedHint);address.setText(aiSavedAddr);updateAiFab();});
+  aiSavedAddr=address.getText().toString();aiSavedHint=String.valueOf(address.getHint());aiAddr=true;
+  address.setHint("Ask Orion AI… (Enter to send)");address.setText("");
   d.setContentView(page);
   Window w=d.getWindow();
   w.setBackgroundDrawable(new ColorDrawable(0));
   w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-  w.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
-  w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+  w.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
   d.setCanceledOnTouchOutside(false);
   d.show();
-  w.setLayout(-1,Math.round(getResources().getDisplayMetrics().heightPixels*0.55f));
+  w.setLayout(-1,Math.round(getResources().getDisplayMetrics().heightPixels*0.45f));
+  address.requestFocus();
   w.setGravity(Gravity.BOTTOM);
   updateAiFab();
  }
@@ -531,7 +530,8 @@ public class MainActivity extends Activity {
   }
   return super.dispatchTouchEvent(event);
  }
- void submit(){navigate(address.getText().toString());address.clearFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);}
+ boolean aiAddr=false;String aiSavedAddr="",aiSavedHint="";
+ void submit(){if(aiAddr){String q=address.getText().toString().trim();if(!q.isEmpty())aiSubmit(q,()->address.setText(""));return;}navigate(address.getText().toString());address.clearFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);}
  Button button(String glyph,String label,Runnable r,boolean weight){Button b=new Button(this);b.setText("");b.setContentDescription(label);b.setTooltipText(label);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(0,0,0,0);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,24)));b.setCompoundDrawables(null,new Glyph(glyph),null,null);b.setGravity(Gravity.CENTER);b.setPadding(0,dp(12),0,0);bar.addView(b,new LinearLayout.LayoutParams(weight?0:dp(48),dp(48),weight?1:0));b.setOnClickListener(v->r.run());return b;}
  class Glyph extends Drawable {final String kind;final Paint p=new Paint(3);Glyph(String k){kind=k;setBounds(0,0,dp(24),dp(24));}public void draw(Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);p.setColor(0xffdce5f4);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStyle(Paint.Style.STROKE);Path a=new Path();switch(kind){case "back":a.moveTo(14,5);a.lineTo(7,12);a.lineTo(14,19);a.moveTo(7,12);a.lineTo(21,12);break;case "forward":case "go":a.moveTo(10,5);a.lineTo(17,12);a.lineTo(10,19);a.moveTo(3,12);a.lineTo(17,12);break;case "bookmark":a.moveTo(6,3);a.lineTo(18,3);a.lineTo(18,21);a.lineTo(12,16);a.lineTo(6,21);a.close();break;case "reload":c.drawArc(4,4,20,20,-45,300,false,p);a.moveTo(20,4);a.lineTo(20,10);a.lineTo(14,10);break;case "home":a.moveTo(3,11);a.lineTo(12,3);a.lineTo(21,11);a.lineTo(21,21);a.lineTo(3,21);a.close();break;case "orion":p.setColor(0xff8ab4ff);p.setStyle(Paint.Style.FILL);c.drawCircle(12,12,11,p);p.setColor(0xff26354e);c.drawCircle(12,12,8,p);p.setColor(0xfff5faff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.5f);c.drawCircle(12,12,5,p);break;case "tabs":c.drawRoundRect(3,3,21,21,4,4,p);p.setStyle(Paint.Style.FILL);p.setTextSize(11);p.setTextAlign(Paint.Align.CENTER);c.drawText(""+tabs.size(),12,16,p);break;default:p.setStyle(Paint.Style.FILL);for(int i=5;i<=19;i+=7)c.drawCircle(12,i,1.6f,p);}c.drawPath(a,p);c.restore();}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return PixelFormat.TRANSLUCENT;}}
  void updateToolbar(){if(navigation==null||navigation.getChildCount()<3)return;Button shortcut=(Button)navigation.getChildAt(2);int mode=getPreferences(0).getInt("shortcut",0);String glyph=mode==1?"bookmark":mode==2?"reload":"home";String label=mode==1?"Save bookmark":mode==2?"Reload page":"Home";shortcut.setCompoundDrawables(null,new Glyph(glyph),null,null);shortcut.setContentDescription(label);shortcut.setTooltipText(label);shortcut.setOnClickListener(v->{if(mode==1)save();else if(mode==2)reloadActive();else homeTap();});shortcut.setOnLongClickListener(mode==0?v->{saveCurrentHomepage();return true;}:null);}
