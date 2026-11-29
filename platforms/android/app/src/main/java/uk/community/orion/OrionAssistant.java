@@ -65,7 +65,7 @@ final class OrionAssistant {
 
  OrionAssistant(Host host) { this.host = host; }
 
- static String defaultModel(String provider) { return ANTHROPIC.equals(provider) ? "claude-sonnet-5-5" : GEMINI.equals(provider) ? "gemini-2.5-flash" : "gpt-5"; }
+ static String defaultModel(String provider) { return ANTHROPIC.equals(provider) ? "claude-sonnet-5-5" : GEMINI.equals(provider) ? "gemini-flash-latest" : "gpt-5"; }
  static String providerName(String provider) { return PROVIDER_NAMES[Math.max(0, Arrays.asList(PROVIDER_IDS).indexOf(provider))]; }
  boolean running() { return running; }
  String status() { return status; }
@@ -230,10 +230,11 @@ final class OrionAssistant {
     JSONArray methods = m.optJSONArray("supportedGenerationMethods");
     boolean ok = false;
     for (int j = 0; methods != null && j < methods.length(); j++) if ("generateContent".equals(methods.optString(j))) ok = true;
-    if (ok && name.startsWith("models/gemini")) ids.add(name.substring(7));
+    if (ok && name.startsWith("models/gemini") && !name.matches(".*(embed|tts|image|live|audio|robotics|computer-use).*")) ids.add(name.substring(7));
    }
   }
   java.util.Collections.sort(ids, java.util.Collections.reverseOrder());
+  if (GEMINI.equals(provider)) { ids.remove("gemini-flash-latest"); ids.remove("gemini-pro-latest"); ids.add(0, "gemini-pro-latest"); ids.add(0, "gemini-flash-latest"); }
   return ids;
  }
 
