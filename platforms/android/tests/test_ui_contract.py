@@ -504,3 +504,8 @@ class OrionGeckoSessionContract(unittest.TestCase):
         self.assertIn("SessionState.fromString(saved)", restore)
         self.assertIn("session.restoreState(state)", restore)
         self.assertIn("if(incognito||!restoreGeckoState(session))session.loadUri(initial);", SOURCE)
+
+    def test_android_auto_parked_app_declared(self):
+        self.assertIn('android.intent.category.CAR_LAUNCHER', MANIFEST)
+        self.assertNotIn('screenOrientation', MANIFEST)
+        self.assertIn('android:resizeableActivity="true"', MANIFEST)
