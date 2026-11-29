@@ -2,7 +2,7 @@
 
 <img src="../../assets/orion-mark.svg" width="76" height="76" alt="Orion ring and star browser logo">
 
-Experimental **native Java** Android browser combining **Android System WebView** and **Mozilla GeckoView**. Community-developed from the Orion project; **not an official Kagi release**.
+**Android Browser.** Experimental **native Java** browser combining **Android System WebView** and **Mozilla GeckoView**. Community-developed from the Orion project; **not an official Kagi release**.
 
 **Android 8.0+ (API 26)** · **ARM64 development APKs** · **AI-sharing draft [PR #4](https://github.com/2E0LXY/orion-windows/pull/4)** · [Earlier Android PR #3](https://github.com/2E0LXY/orion-windows/pull/3) · [Root README](../../README.md) · [Android roadmap](ROADMAP.md)
 
@@ -37,11 +37,28 @@ There is no listening socket, no PC/adb connection, no relay and no Orion server
 
 This local API and its foreground approval dialogs still require install, security and usability tests on a real Android device. The existing Android CI checks are not a substitute for those tests.
 
+## Recent additions (branch `claude/android-ai-control`)
+
+| Area | What it does |
+| --- | --- |
+| **AI in the address bar** | The AI button switches the address bar to ask mode; the bar itself still browses. Anthropic, OpenAI or Google Gemini with provider and model dropdowns (Settings). Per-action **Ask / Block / Always allow**. WebView tabs only. |
+| **Shields and Media settings** | HTTPS upgrade, AMP and tracking-link clean-up, third-party cookie blocking, Safe Browsing, private-tab screenshot blocking and lock, clear data on exit, Widevine, background play, YouTube options. |
+| **Password autofill** | Offers saved logins on matching HTTPS sites (WebView). Fills only on tap; never submits. |
+| **Themes** | Dark, Light, AMOLED black, Midnight blue, Forest (Settings → Appearance). Light is not contrast-checked. |
+| **Toolbar shortcut** | Home, Bookmark, Reload, New tab, Share or Find in page. |
+| **Multiple windows** | Up to five. Hold the tabs button for New window or Move tab to new window. Extra windows do not save or restore tabs. |
+| **Extensions (GeckoView only)** | Install, enable, disable and remove addons.mozilla.org add-ons, with a permission prompt and an Incognito opt-in. WebView tabs do not load extensions. |
+| **URL bar tools** | Clear, Copy, Paste and Open in new tab appear when the address bar is focused. |
+| **Updates** | Check on startup (at most every five minutes), four-connection segmented download, installed version shown in the app. |
+| **Compatibility** | WebView reports a Chrome user agent (no `wv` token) so sites do not reject it as an unsupported browser. |
+
+**Not done:** Android Auto (Google's browser category is parked-only and still rolling out), Orion Connect/sync, WebRTC and fingerprinting controls. Screenshots below predate these changes.
+
 ## Download and install
 
-**[Download the latest Orion Android ARM64 APK directly](https://github.com/2E0LXY/orion-windows/releases/download/android-latest-test/Orion-Browser-Android-test.apk)** — a standalone APK file with **no ZIP extraction** after the first successful direct-release CI run. The [Actions history](https://github.com/2E0LXY/orion-windows/actions/workflows/android-prototype.yml) shows source tests, Gradle compilation and release status.
+**[Download the latest Orion Android ARM64 APK directly](https://github.com/2E0LXY/orion-windows/releases/download/android-claude-test/Orion-Browser-Android-test.apk)** — a standalone APK file with **no ZIP extraction** after the first successful direct-release CI run. The [Actions history](https://github.com/2E0LXY/orion-windows/actions/workflows/android-prototype.yml) shows source tests, Gradle compilation and release status.
 
-- A successful **push** build on the designated published-APK branch (`chatgpt/geckoview-home-splash`) publishes the direct APK to both a versioned GitHub prerelease and the [stable latest test link](https://github.com/2E0LXY/orion-windows/releases/download/android-latest-test/Orion-Browser-Android-test.apk). A PR validation run does **not** publish an installer.
+- A successful **push** build on the designated published-APK branch (`chatgpt/geckoview-home-splash`) publishes the direct APK to both a versioned GitHub prerelease and the [stable latest test link](https://github.com/2E0LXY/orion-windows/releases/download/android-claude-test/Orion-Browser-Android-test.apk). A PR validation run does **not** publish an installer.
 - Current direct test builds contain **arm64-v8a** GeckoView libraries. A universal APK can be built without the ARM64 Gradle flag but is not distributed by this workflow.
 - Test APKs use **debug signing** and have **not undergone a production security review**. A signing mismatch may prevent an in-place upgrade; uninstalling erases local app data. Export important browser data before changing signatures.
 - **Build success is not physical-device confirmation.** Live weather, location permissions, WebView DNS tunnelling and Incognito teardown require Android device testing.
@@ -209,4 +226,4 @@ The [official symbol for new community development](../../assets/orion-mark.svg)
 
 The repository intentionally retains **source code, Android tests, the Android build recipe and platform-preservation materials**. No obsolete Android APK/ZIP files were tracked at audit time. Generated Gradle directories, local Android SDK settings, IDE caches, `.apk` and `.aab` outputs are now explicitly excluded by [.gitignore](../../.gitignore).
 
-**[Standalone ARM64 test APK](https://github.com/2E0LXY/orion-windows/releases/download/android-latest-test/Orion-Browser-Android-test.apk)** · [matching SHA-256 checksum](https://github.com/2E0LXY/orion-windows/releases/download/android-latest-test/Orion-Browser-Android-test.apk.sha256) · [versioned prereleases](https://github.com/2E0LXY/orion-windows/releases). No unzip step is required. GitHub Release assets only become available following successful CI and release publishing; never treat a compile as device/security verification.
+**[Standalone ARM64 test APK](https://github.com/2E0LXY/orion-windows/releases/download/android-claude-test/Orion-Browser-Android-test.apk)** · [matching SHA-256 checksum](https://github.com/2E0LXY/orion-windows/releases/download/android-claude-test/Orion-Browser-Android-test.apk.sha256) · [versioned prereleases](https://github.com/2E0LXY/orion-windows/releases). No unzip step is required. GitHub Release assets only become available following successful CI and release publishing; never treat a compile as device/security verification.
