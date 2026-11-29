@@ -27,18 +27,18 @@ jobs:
             blueprint-compiler gobject-introspection libgirepository1.0-dev
           pkg-config --modversion gtk4 libadwaita-1 webkitgtk-6.0
       - uses: actions/checkout@v4
-      - name: Fetch pinned third-party sources (WebKit skipped, system WebKitGTK is used)
+      - name: System dependencies and small sources
         run: |
-          git config --global submodule.app/src/core_module/third_party/WebKit.update none
-          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/kagisearch/orion-linux /tmp/upstream || true
-          ls /tmp/upstream || true
-          if [ -d /tmp/upstream/app/src/core_module/third_party ]; then
-            cp -a /tmp/upstream/app/src/core_module/third_party/. platforms/linux/app/src/core_module/third_party/
-          fi
-          ls platforms/linux/app/src/core_module/third_party
+          apt-get install -y --no-install-recommends zlib1g-dev libuv1-dev libzip-dev libsqlite3-dev libpugixml-dev
+          git clone --depth 1 https://github.com/getml/reflect-cpp /tmp/reflect-cpp
+          cmake -S /tmp/reflect-cpp -B /tmp/reflect-cpp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DREFLECTCPP_BUILD_TESTS=OFF -DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON
+          cmake --install /tmp/reflect-cpp/build
+          mkdir -p platforms/linux/app/src/core_module/third_party
+          git clone --depth 1 https://github.com/ianlancetaylor/libbacktrace platforms/linux/app/src/core_module/third_party/libbacktrace
+          git clone --depth 1 https://github.com/fanf2/unifdef platforms/linux/app/src/core_module/third_party/unifdef
       - name: Configure
         working-directory: platforms/linux
-        run: cmake --preset linux-release
+        run: cmake --preset linux-release -DORION_USE_SYSTEM_DEPS=ON
       - name: Build
         working-directory: platforms/linux
         run: cmake --build --preset linux-release -j"$(nproc)"
