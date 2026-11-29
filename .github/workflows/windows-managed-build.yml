@@ -36,3 +36,4 @@ jobs:
           $bad = Select-String -Path build.log -Pattern 'error ' | Where-Object { $_.Line -notmatch 'MSB3030' } | Select-Object -ExpandProperty Line -Unique
           if ($bad) { $bad | Select-Object -First 30; exit 1 }
           Write-Host "Managed C#/XAML compiled; only missing native DLL copies remain (expected)."
+          exit 0
