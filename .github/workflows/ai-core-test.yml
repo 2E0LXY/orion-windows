@@ -1,0 +1,17 @@
+name: OrionX AI core tests
+on:
+  push:
+    branches: [claude/desktop-builds]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Compile and test the Windows assistant core (no WinUI)
+        run: dotnet run -c Release --project platforms/windows-ai-core-test

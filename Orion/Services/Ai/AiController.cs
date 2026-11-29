@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
@@ -118,7 +117,7 @@ namespace Orion.Ai
             gear.Click += async (_, _) => await ShowSettingsAsync();
             var close = new Button { Content = "✕" };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(close, "Close AI panel");
-            close.Click += (_, _) => { _panel.Visibility = Visibility.Collapsed; UpdateFab(); };
+            close.Click += (_, _) => { _assistant.Stop(); _panel.Visibility = Visibility.Collapsed; UpdateFab(); };
             var head = new Grid { ColumnSpacing = 6 };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -262,7 +261,7 @@ namespace Orion.Ai
         public Task<bool> ApproveAsync(string tool, string detail)
         {
             var tcs = new TaskCompletionSource<bool>();
-            _ui.TryEnqueue(async () =>
+            if (!_ui.TryEnqueue(async () =>
             {
                 var dlg = new ContentDialog
                 {
@@ -275,18 +274,18 @@ namespace Orion.Ai
                 };
                 try { tcs.TrySetResult(await dlg.ShowAsync() == ContentDialogResult.Primary); }
                 catch (Exception) { tcs.TrySetResult(false); }
-            });
+            })) tcs.TrySetResult(false);
             return tcs.Task;
         }
 
         public Task<string> PerformAsync(string tool, JsonObject args)
         {
             var tcs = new TaskCompletionSource<string>();
-            _ui.TryEnqueue(async () =>
+            if (!_ui.TryEnqueue(async () =>
             {
                 try { tcs.TrySetResult(await PerformOnUiAsync(tool, args)); }
                 catch (Exception e) { tcs.TrySetResult("Tool error: " + e.Message); }
-            });
+            })) tcs.TrySetResult("The window is closing; action not performed.");
             return tcs.Task;
         }
 
@@ -316,37 +315,26 @@ namespace Orion.Ai
             }
             if (wv == null || tab == null) return "No page is open.";
             string a = args.ToJsonString();
-            return tool switch
+            switch (tool)
             {
-                "page_text" => await EvalAsync(wv, tab, "(document.body?document.body.innerText:'').slice(0,12000)"),
-                "scroll" => await EvalAsync(wv, tab, $"(function(a){{var d=a.direction,h=window.innerHeight*0.8;if(d==='top')window.scrollTo(0,0);else if(d==='bottom')window.scrollTo(0,document.body.scrollHeight);else window.scrollBy(0,d==='up'?-h:h);return 'Scrolled '+d;}})({a})"),
-                "click" => await EvalAsync(wv, tab, $"(function(a){{var t=a.target||'',el=null;try{{el=document.querySelector(t);}}catch(e){{}}if(!el){{var q=t.replace(/\"/g,'');el=document.evaluate('//*[self::a or self::button or self::input or @role=\"button\"][contains(normalize-space(.),\"'+q+'\") or contains(@value,\"'+q+'\")]',document,null,9,null).singleNodeValue;}}if(!el)return 'No element found for: '+t;el.scrollIntoView({{block:'center'}});el.click();return 'Clicked '+el.tagName;}})({a})"),
-                "type" => await EvalAsync(wv, tab, $"(function(a){{var el=null;try{{el=document.querySelector(a.target||'');}}catch(e){{}}if(!el)return 'No input found for: '+a.target;el.focus();el.value=a.text||'';el.dispatchEvent(new Event('input',{{bubbles:true}}));el.dispatchEvent(new Event('change',{{bubbles:true}}));return 'Typed into '+el.tagName;}})({a})"),
-                _ => "Unknown tool",
-            };
-        }
-
-        /// <summary>
-        /// The native backend only exposes fire-and-forget script execution, so results come back through the
-        /// tab title: the script writes a base64 payload behind a random token, we read the title, then it restores it.
-        /// Interim until the backend exports an evaluate-with-result call.
-        /// </summary>
-        private static async Task<string> EvalAsync(NativeWebView wv, BrowserTab tab, string expression)
-        {
-            string token = "ORIONX-" + Guid.NewGuid().ToString("N");
-            string script =
-                "(function(){var t=document.title,r;try{r=String(" + expression + ");}catch(e){r='Script error: '+e.message;}" +
-                "document.title='" + token + ":'+btoa(unescape(encodeURIComponent(r)));" +
-                "setTimeout(function(){document.title=t;},500);})()";
-            wv.ExecuteJavaScript(script);
-            for (int i = 0; i < 40; i++)
-            {
-                await Task.Delay(100);
-                string title = tab.Title ?? "";
-                if (title.StartsWith(token + ":", StringComparison.Ordinal))
-                    return Encoding.UTF8.GetString(Convert.FromBase64String(title[(token.Length + 1)..]));
+                case "page_text":
+                    // The native backend only has fire-and-forget script execution. The earlier workaround that
+                    // returned results through the tab title leaked page text into history/session, so reading
+                    // page text stays disabled until the backend exports an evaluate-with-result call.
+                    return "Reading page text is not available in this Windows build yet (backend update needed).";
+                case "scroll":
+                    wv.ExecuteJavaScript($"(function(a){{var d=a.direction,h=window.innerHeight*0.8;if(d==='top')window.scrollTo(0,0);else if(d==='bottom')window.scrollTo(0,document.body.scrollHeight);else window.scrollBy(0,d==='up'?-h:h);}})({a})");
+                    return "Scroll command sent.";
+                case "click":
+                    wv.ExecuteJavaScript($"(function(a){{var t=a.target||'',el=null;try{{el=document.querySelector(t);}}catch(e){{}}if(!el){{var q=t.replace(/\"/g,'');el=document.evaluate('//*[self::a or self::button or self::input or @role=\"button\"][contains(normalize-space(.),\"'+q+'\") or contains(@value,\"'+q+'\")]',document,null,9,null).singleNodeValue;}}if(el){{el.scrollIntoView({{block:'center'}});el.click();}}}})({a})");
+                    return "Click command sent (no result is returned on this build).";
+                case "type":
+                    wv.ExecuteJavaScript($"(function(a){{var el=null;try{{el=document.querySelector(a.target||'');}}catch(e){{}}if(el){{el.focus();el.value=a.text||'';el.dispatchEvent(new Event('input',{{bubbles:true}}));el.dispatchEvent(new Event('change',{{bubbles:true}}));}}}})({a})");
+                    return "Type command sent (no result is returned on this build).";
+                default:
+                    await Task.CompletedTask;
+                    return "Unknown tool";
             }
-            return "No result from the page (it may block scripts, or the tab changed).";
         }
 
         // ---------- settings ----------
