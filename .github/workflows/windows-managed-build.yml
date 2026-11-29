@@ -1,0 +1,42 @@
+name: OrionX Windows managed build
+on:
+  push:
+    branches: [claude/desktop-builds]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  managed:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CORE: platforms/linux/app/src/core_module
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Fetch reflect-cpp
+        shell: bash
+        run: git clone --depth 1 https://github.com/getml/reflect-cpp "$RUNNER_TEMP/rfl"
+      - name: Build OrionCodeGen
+        shell: cmd
+        run: >
+          cl /nologo /std:c++20 /EHsc /permissive- /Zc:__cplusplus
+          /I"%RUNNER_TEMP%\rfl\include" /I"%RUNNER_TEMP%\rfl\include\rfl\thirdparty"
+          /I"%CORE%" /I"%CORE%\core" /I"%CORE%\common" /I"%CORE%\common\include" /IOrionBackend
+          OrionCodeGen\gen_native_types.cpp /Fe:"%RUNNER_TEMP%\OrionCodeGen.exe"
+      - name: Generate native interop files
+        shell: cmd
+        run: |
+          mkdir OrionBackend\generated 2>nul
+          mkdir Orion\Interop\Generated 2>nul
+          "%RUNNER_TEMP%\OrionCodeGen.exe" "%CD%\"
+          dir Orion\Interop\Generated
+      - name: Managed unit tests
+        run: dotnet test UnitTest -c Release -p:Platform=x64 --nologo -v minimal
+      - name: Compile managed Windows app (includes the OrionX AI assistant)
+        run: dotnet build Orion/Orion.csproj -c Release -p:Platform=x64 --nologo
