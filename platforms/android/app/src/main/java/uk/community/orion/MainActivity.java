@@ -20,21 +20,21 @@ public class MainActivity extends Activity {
  static final int BOOKMARK_IMPORT_REQUEST=807, PASSWORD_IMPORT_REQUEST=808, PASSWORD_EXPORT_REQUEST=809, COOKIE_IMPORT_REQUEST=810, DNS_VPN_REQUEST=811;
  LinearLayout root, bar, navigation, tabletTabs; FrameLayout content, homeOverlay; HomeWeather homeWeather; EditText address; Button count; ProgressBar progress; Button back,forward; TextView aiBanner; int selected=-1;
  final Set<WebView> homeTabs=Collections.newSetFromMap(new IdentityHashMap<WebView,Boolean>());
- @Override public void onCreate(Bundle b){super.onCreate(b);AdBlocker.load(this,getPreferences(0));
- getWindow().setStatusBarColor(0xff171d28);getWindow().setNavigationBarColor(0xff171d28);
- root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff171d28);
+ @Override public void onCreate(Bundle b){super.onCreate(b);Theme.apply(getPreferences(0).getInt("theme",0));secondary=getIntent().getBooleanExtra("orion_window",false);if(secondary)sessionClosed=true;AdBlocker.load(this,getPreferences(0));
+ getWindow().setStatusBarColor(Theme.bg);getWindow().setNavigationBarColor(Theme.bg);
+ root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Theme.bg);
  root.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(i.left,i.top,i.right,i.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});
  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
  getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
  content=new FrameLayout(this);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
- updateBanner=new TextView(this);updateBanner.setTextSize(14);updateBanner.setTextColor(0xff0b1220);updateBanner.setBackgroundColor(0xff8ab4ff);updateBanner.setGravity(Gravity.CENTER);updateBanner.setMinHeight(dp(48));updateBanner.setPadding(dp(12),dp(8),dp(12),dp(8));updateBanner.setVisibility(View.GONE);updateBanner.setOnClickListener(v->installUpdate());root.addView(updateBanner,new LinearLayout.LayoutParams(-1,-2));
+ updateBanner=new TextView(this);updateBanner.setTextSize(14);updateBanner.setTextColor(0xff0b1220);updateBanner.setBackgroundColor(Theme.accent);updateBanner.setGravity(Gravity.CENTER);updateBanner.setMinHeight(dp(48));updateBanner.setPadding(dp(12),dp(8),dp(12),dp(8));updateBanner.setVisibility(View.GONE);updateBanner.setOnClickListener(v->installUpdate());root.addView(updateBanner,new LinearLayout.LayoutParams(-1,-2));
  UpdateChecker.listener=(text,finished)->runOnUiThread(()->{if(isDestroyed())return;showUpdateBanner(text);
   if(finished&&text.startsWith("Update installed")){UpdateChecker.available=null;updateBanner.postDelayed(()->{if(UpdateChecker.available==null)updateBanner.setVisibility(View.GONE);UpdateChecker.statusText=null;},3000);}});
  updateBanner.setOnLongClickListener(v->{if(!UpdateChecker.busy.get()){updateBanner.setVisibility(View.GONE);UpdateChecker.statusText=null;}return true;});
 
- progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgressTintList(ColorStateList.valueOf(0xff8ab4ff));root.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));progress.setVisibility(View.INVISIBLE);
+ progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgressTintList(ColorStateList.valueOf(Theme.accent));root.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));progress.setVisibility(View.INVISIBLE);
  bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),dp(4),dp(8),dp(4));root.addView(bar);
- address=new EditText(this);address.setSingleLine(true);address.setTextSize(15);address.setTextColor(0xfff1f5f9);address.setHintTextColor(0xffb9c6da);address.setHint("Search or enter address");address.setContentDescription("Address and search");address.setInputType(17);address.setImeOptions(EditorInfo.IME_ACTION_GO);address.setPadding(dp(16),0,dp(12),0);address.setBackground(round(0xff293344,24));bar.addView(address,new LinearLayout.LayoutParams(0,dp(48),1));
+ address=new EditText(this);address.setSingleLine(true);address.setTextSize(15);address.setTextColor(Theme.text);address.setHintTextColor(Theme.sub);address.setHint("Search or enter address");address.setContentDescription("Address and search");address.setInputType(17);address.setImeOptions(EditorInfo.IME_ACTION_GO);address.setPadding(dp(16),0,dp(12),0);address.setBackground(round(Theme.panel,24));bar.addView(address,new LinearLayout.LayoutParams(0,dp(48),1));
  address.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_GO){submit();return true;}return false;});
  button("go","Open address",()->submit(),false);
 
@@ -66,8 +66,8 @@ public class MainActivity extends Activity {
  applyAddressBarPosition();
  back=button("back","Back",()->{if(geckoActive)geckoGoBack();else if(current().canGoBack())current().goBack();},true);
  forward=button("forward","Forward",()->{if(geckoActive)geckoGoForward();else if(current().canGoForward())current().goForward();},true);
- Button homeButton=button("home","Home. Hold to save current page; triple tap to reset",()->homeTap(),true);homeButton.setOnLongClickListener(v->{saveCurrentHomepage();return true;});count=button("tabs","Switch tabs",()->chooseTab(),true);button("menu","Browser menu",()->menu(),true);Button orionSecurity=button("orion","Orion security and privacy",()->securityPrivacy(),true);Drawable officialOrion=getDrawable(R.drawable.orion_icon);if(officialOrion!=null){officialOrion.setBounds(0,0,dp(24),dp(24));orionSecurity.setCompoundDrawables(null,officialOrion,null,null);}updateToolbar();tabletTabs=new LinearLayout(this);root.addView(tabletTabs,0,new LinearLayout.LayoutParams(-1,dp(48)));tabletTabs.setVisibility(View.GONE);
- address.setOnTouchListener(new View.OnTouchListener(){float x,y;public boolean onTouch(View v,android.view.MotionEvent e){if(!getPreferences(0).getBoolean("tab_swipe",true))return false;if(e.getActionMasked()==MotionEvent.ACTION_DOWN){x=e.getX();y=e.getY();}if(e.getActionMasked()==MotionEvent.ACTION_UP&&Math.abs(e.getX()-x)>dp(80)&&Math.abs(e.getY()-y)<dp(40)&&tabs.size()>1){show((selected+(e.getX()>x?-1:1)+tabs.size())%tabs.size());return true;}return false;}});FrameLayout frame=new FrameLayout(this);frame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(frame);buildAiFab(frame);root.requestApplyInsets();if(!restoreSession()){newTab();if(getPreferences(0).getInt("startup_mode",0)==1)homeActive();}if(UpdateChecker.statusText!=null)showUpdateBanner(UpdateChecker.statusText);else if(UpdateChecker.available!=null)showUpdateBanner(updateAvailableText(UpdateChecker.available));checkForUpdates(false);openExternalUrl(getIntent());updateAiFab();if(getPreferences(0).getBoolean("zero_cache",false))clearResourceCaches(false);
+ Button homeButton=button("home","Home. Hold to save current page; triple tap to reset",()->homeTap(),true);homeButton.setOnLongClickListener(v->{saveCurrentHomepage();return true;});count=button("tabs","Switch tabs. Hold for windows",()->chooseTab(),true);count.setOnLongClickListener(v->{windowMenu();return true;});button("menu","Browser menu",()->menu(),true);Button orionSecurity=button("orion","Orion security and privacy",()->securityPrivacy(),true);Drawable officialOrion=getDrawable(R.drawable.orion_icon);if(officialOrion!=null){officialOrion.setBounds(0,0,dp(24),dp(24));orionSecurity.setCompoundDrawables(null,officialOrion,null,null);}updateToolbar();tabletTabs=new LinearLayout(this);root.addView(tabletTabs,0,new LinearLayout.LayoutParams(-1,dp(48)));tabletTabs.setVisibility(View.GONE);
+ address.setOnTouchListener(new View.OnTouchListener(){float x,y;public boolean onTouch(View v,android.view.MotionEvent e){if(!getPreferences(0).getBoolean("tab_swipe",true))return false;if(e.getActionMasked()==MotionEvent.ACTION_DOWN){x=e.getX();y=e.getY();}if(e.getActionMasked()==MotionEvent.ACTION_UP&&Math.abs(e.getX()-x)>dp(80)&&Math.abs(e.getY()-y)<dp(40)&&tabs.size()>1){show((selected+(e.getX()>x?-1:1)+tabs.size())%tabs.size());return true;}return false;}});FrameLayout frame=new FrameLayout(this);frame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(frame);buildAiFab(frame);root.requestApplyInsets();if(secondary||!restoreSession()){newTab();String wu=getIntent().getStringExtra("orion_url");if(secondary&&wu!=null)navigate(wu);else if(!secondary&&getPreferences(0).getInt("startup_mode",0)==1)homeActive();}if(UpdateChecker.statusText!=null)showUpdateBanner(UpdateChecker.statusText);else if(UpdateChecker.available!=null)showUpdateBanner(updateAvailableText(UpdateChecker.available));checkForUpdates(false);openExternalUrl(getIntent());updateAiFab();if(getPreferences(0).getBoolean("zero_cache",false))clearResourceCaches(false);
  }
 
  // Android owns default-browser selection; Orion never changes it silently.
@@ -293,23 +293,23 @@ public class MainActivity extends Activity {
   if(assistant==null)assistant=newAssistant();
   SharedPreferences prefs=getPreferences(0);
   Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);
-  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(16),dp(20),dp(16),dp(20));page.setBackgroundColor(0xff171d28);
+  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(16),dp(20),dp(16),dp(20));page.setBackgroundColor(Theme.bg);
   Button close=new Button(this);close.setAllCaps(false);close.setText("‹  Orion AI assistant");close.setContentDescription("Close Orion AI assistant");close.setOnClickListener(v->dialog.dismiss());page.addView(close,new LinearLayout.LayoutParams(-1,dp(56)));
   ScrollView scroll=new ScrollView(this);LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);scroll.addView(items);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout cfg=new LinearLayout(this);cfg.setOrientation(LinearLayout.VERTICAL);items.addView(cfg);aiBuildConfig(cfg);
   section(items,"TASK");
-  EditText taskInput=new EditText(this);taskInput.setHint("What should the assistant do in the browser?");taskInput.setTextColor(0xfff1f5f9);taskInput.setHintTextColor(0xffb9c6da);taskInput.setMinLines(2);taskInput.setGravity(Gravity.TOP);taskInput.setBackground(round(0xff293344,12));taskInput.setPadding(dp(14),dp(10),dp(14),dp(10));
+  EditText taskInput=new EditText(this);taskInput.setHint("What should the assistant do in the browser?");taskInput.setTextColor(Theme.text);taskInput.setHintTextColor(Theme.sub);taskInput.setMinLines(2);taskInput.setGravity(Gravity.TOP);taskInput.setBackground(round(Theme.panel,12));taskInput.setPadding(dp(14),dp(10),dp(14),dp(10));
   LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.setMargins(dp(8),dp(8),dp(8),dp(8));items.addView(taskInput,tp);
   LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);
   Button send=new Button(this);send.setAllCaps(false);send.setText("Send");buttons.addView(send,new LinearLayout.LayoutParams(0,dp(52),1));
   Button stop=new Button(this);stop.setAllCaps(false);stop.setText("Stop");stop.setOnClickListener(v->{assistant.stop();updateAiBanner();});buttons.addView(stop,new LinearLayout.LayoutParams(0,dp(52),1));
   Button wipe=new Button(this);wipe.setAllCaps(false);wipe.setText("Clear");wipe.setOnClickListener(v->assistant.clear());buttons.addView(wipe,new LinearLayout.LayoutParams(0,dp(52),1));
   items.addView(buttons);
-  TextView statusView=new TextView(this);statusView.setTextSize(14);statusView.setTextColor(0xffb9c6da);statusView.setPadding(dp(16),dp(10),dp(16),dp(4));items.addView(statusView);
-  TextView transcriptView=new TextView(this);transcriptView.setTextSize(15);transcriptView.setTextColor(0xfff1f5f9);transcriptView.setTextIsSelectable(true);transcriptView.setPadding(dp(16),dp(4),dp(16),dp(12));items.addView(transcriptView);
+  TextView statusView=new TextView(this);statusView.setTextSize(14);statusView.setTextColor(Theme.sub);statusView.setPadding(dp(16),dp(10),dp(16),dp(4));items.addView(statusView);
+  TextView transcriptView=new TextView(this);transcriptView.setTextSize(15);transcriptView.setTextColor(Theme.text);transcriptView.setTextIsSelectable(true);transcriptView.setPadding(dp(16),dp(4),dp(16),dp(12));items.addView(transcriptView);
   section(items,"PRIVACY");
   TextView guidance=new TextView(this);guidance.setText("The assistant runs on this phone and talks directly to the provider you choose, using your own API key. Nothing goes through an Orion server and there is no network listener. Your task, and any page text, tab titles or URLs you approve, are sent to that provider under your account. Every browser action asks for your approval. Incognito, passwords and cookies are never shared. Text and clicks work in WebView tabs only.");
-  guidance.setTextSize(15);guidance.setTextColor(0xfff1f5f9);guidance.setPadding(dp(16),dp(12),dp(16),dp(16));items.addView(guidance);
+  guidance.setTextSize(15);guidance.setTextColor(Theme.text);guidance.setPadding(dp(16),dp(12),dp(16),dp(16));items.addView(guidance);
   aiRefresh=()->{
    String t=assistant.transcript();
    transcriptView.setText(t.isEmpty()?"No messages yet.":t);
@@ -400,11 +400,11 @@ public class MainActivity extends Activity {
  Spinner aiSpinner(java.util.List<String> items,int sel){
   Spinner sp=new Spinner(this);
   ArrayAdapter<String> a=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,items){
-   @Override public View getView(int i,View c,android.view.ViewGroup g){TextView t=(TextView)super.getView(i,c,g);t.setTextColor(0xfff1f5f9);t.setTextSize(14);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);return t;}
-   @Override public View getDropDownView(int i,View c,android.view.ViewGroup g){TextView t=(TextView)super.getDropDownView(i,c,g);t.setTextColor(0xfff1f5f9);t.setBackgroundColor(0xff293344);t.setPadding(dp(12),dp(12),dp(12),dp(12));return t;}
+   @Override public View getView(int i,View c,android.view.ViewGroup g){TextView t=(TextView)super.getView(i,c,g);t.setTextColor(Theme.text);t.setTextSize(14);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);return t;}
+   @Override public View getDropDownView(int i,View c,android.view.ViewGroup g){TextView t=(TextView)super.getDropDownView(i,c,g);t.setTextColor(Theme.text);t.setBackgroundColor(Theme.panel);t.setPadding(dp(12),dp(12),dp(12),dp(12));return t;}
   };
   a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-  sp.setAdapter(a);sp.setSelection(Math.max(0,sel));sp.setBackground(round(0xff293344,12));
+  sp.setAdapter(a);sp.setSelection(Math.max(0,sel));sp.setBackground(round(Theme.panel,12));
   return sp;
  }
  View aiPickers(Dialog d){
@@ -482,14 +482,14 @@ public class MainActivity extends Activity {
   aiPanel=d;
   LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(14),dp(8),dp(14),dp(8));page.setBackground(round(0xf5171d28,16));
   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
-  TextView title=new TextView(this);title.setTextSize(14);title.setTextColor(0xffb9c6da);
+  TextView title=new TextView(this);title.setTextSize(14);title.setTextColor(Theme.sub);
   String pp=getPreferences(0).getString("ai_provider",OrionAssistant.ANTHROPIC);title.setText(OrionAssistant.providerName(pp)+" · "+aiModelFor(pp));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
   head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
   Button gear=new Button(this);gear.setAllCaps(false);gear.setText("Settings");gear.setOnClickListener(v->{d.dismiss();aiConnectSettings();});head.addView(gear,new LinearLayout.LayoutParams(-2,dp(40)));
   Button x=new Button(this);x.setAllCaps(false);x.setText("✕");x.setContentDescription("Hide answer");x.setOnClickListener(v->d.dismiss());head.addView(x,new LinearLayout.LayoutParams(dp(44),dp(40)));
   page.addView(head);
   ScrollView scroll=new ScrollView(this);
-  TextView tv=new TextView(this);tv.setTextSize(15);tv.setTextColor(0xfff1f5f9);tv.setTextIsSelectable(true);tv.setPadding(dp(2),dp(4),dp(2),dp(4));scroll.addView(tv);
+  TextView tv=new TextView(this);tv.setTextSize(15);tv.setTextColor(Theme.text);tv.setTextIsSelectable(true);tv.setPadding(dp(2),dp(4),dp(2),dp(4));scroll.addView(tv);
   page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   Button stop=new Button(this);stop.setAllCaps(false);stop.setText("Stop");stop.setVisibility(View.GONE);
   stop.setOnClickListener(v->{if(assistant.running()){assistant.stop();updateAiBanner();}});
@@ -582,9 +582,17 @@ public class MainActivity extends Activity {
  boolean aiAddr=false;String aiSavedAddr="",aiSavedHint="";
  void submit(){if(aiAddr){String q=address.getText().toString().trim();if(!q.isEmpty())aiSubmit(q,()->address.setText(""));return;}navigate(address.getText().toString());address.clearFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);}
  Button button(String glyph,String label,Runnable r,boolean weight){Button b=new Button(this);b.setText("");b.setContentDescription(label);b.setTooltipText(label);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(0,0,0,0);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,24)));b.setCompoundDrawables(null,new Glyph(glyph),null,null);b.setGravity(Gravity.CENTER);b.setPadding(0,dp(12),0,0);bar.addView(b,new LinearLayout.LayoutParams(weight?0:dp(48),dp(48),weight?1:0));b.setOnClickListener(v->r.run());return b;}
- class Glyph extends Drawable {final String kind;final Paint p=new Paint(3);Glyph(String k){kind=k;setBounds(0,0,dp(24),dp(24));}public void draw(Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);p.setColor(0xffdce5f4);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStyle(Paint.Style.STROKE);Path a=new Path();switch(kind){case "back":a.moveTo(14,5);a.lineTo(7,12);a.lineTo(14,19);a.moveTo(7,12);a.lineTo(21,12);break;case "forward":case "go":a.moveTo(10,5);a.lineTo(17,12);a.lineTo(10,19);a.moveTo(3,12);a.lineTo(17,12);break;case "bookmark":a.moveTo(6,3);a.lineTo(18,3);a.lineTo(18,21);a.lineTo(12,16);a.lineTo(6,21);a.close();break;case "reload":c.drawArc(4,4,20,20,-45,300,false,p);a.moveTo(20,4);a.lineTo(20,10);a.lineTo(14,10);break;case "home":a.moveTo(3,11);a.lineTo(12,3);a.lineTo(21,11);a.lineTo(21,21);a.lineTo(3,21);a.close();break;case "orion":p.setColor(0xff8ab4ff);p.setStyle(Paint.Style.FILL);c.drawCircle(12,12,11,p);p.setColor(0xff26354e);c.drawCircle(12,12,8,p);p.setColor(0xfff5faff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.5f);c.drawCircle(12,12,5,p);break;case "tabs":c.drawRoundRect(3,3,21,21,4,4,p);p.setStyle(Paint.Style.FILL);p.setTextSize(11);p.setTextAlign(Paint.Align.CENTER);c.drawText(""+tabs.size(),12,16,p);break;default:p.setStyle(Paint.Style.FILL);for(int i=5;i<=19;i+=7)c.drawCircle(12,i,1.6f,p);}c.drawPath(a,p);c.restore();}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return PixelFormat.TRANSLUCENT;}}
- void updateToolbar(){if(navigation==null||navigation.getChildCount()<3)return;Button shortcut=(Button)navigation.getChildAt(2);int mode=getPreferences(0).getInt("shortcut",0);String glyph=mode==1?"bookmark":mode==2?"reload":"home";String label=mode==1?"Save bookmark":mode==2?"Reload page":"Home";shortcut.setCompoundDrawables(null,new Glyph(glyph),null,null);shortcut.setContentDescription(label);shortcut.setTooltipText(label);shortcut.setOnClickListener(v->{if(mode==1)save();else if(mode==2)reloadActive();else homeTap();});shortcut.setOnLongClickListener(mode==0?v->{saveCurrentHomepage();return true;}:null);}
- void refreshTabletTabs(){if(tabletTabs==null)return;tabletTabs.removeAllViews();boolean wide=getResources().getConfiguration().screenWidthDp>=600;tabletTabs.setVisibility(wide?View.VISIBLE:View.GONE);if(!wide)return;HorizontalScrollView scroll=new HorizontalScrollView(this);LinearLayout strip=new LinearLayout(this);for(int i=0;i<tabs.size();i++){final int index=i;Button b=new Button(this);b.setAllCaps(false);b.setText(tabs.get(i).getTitle()==null?"Tab "+(i+1):tabs.get(i).getTitle());b.setMaxWidth(dp(180));b.setSingleLine(true);b.setTextColor(i==selected?0xff8ab4ff:0xfff1f5f9);b.setOnClickListener(v->show(index));strip.addView(b);}Button add=new Button(this);add.setText("+");add.setContentDescription("New tab");add.setOnClickListener(v->newTab());strip.addView(add);scroll.addView(strip);tabletTabs.addView(scroll,new LinearLayout.LayoutParams(-1,-1));}
+ class Glyph extends Drawable {final String kind;final Paint p=new Paint(3);Glyph(String k){kind=k;setBounds(0,0,dp(24),dp(24));}public void draw(Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);p.setColor(Theme.icon);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStyle(Paint.Style.STROKE);Path a=new Path();switch(kind){case "back":a.moveTo(14,5);a.lineTo(7,12);a.lineTo(14,19);a.moveTo(7,12);a.lineTo(21,12);break;case "forward":case "go":a.moveTo(10,5);a.lineTo(17,12);a.lineTo(10,19);a.moveTo(3,12);a.lineTo(17,12);break;case "bookmark":a.moveTo(6,3);a.lineTo(18,3);a.lineTo(18,21);a.lineTo(12,16);a.lineTo(6,21);a.close();break;case "reload":c.drawArc(4,4,20,20,-45,300,false,p);a.moveTo(20,4);a.lineTo(20,10);a.lineTo(14,10);break;case "plus":a.moveTo(12,4);a.lineTo(12,20);a.moveTo(4,12);a.lineTo(20,12);break;case "share":a.moveTo(12,15);a.lineTo(12,3);a.moveTo(7,8);a.lineTo(12,3);a.lineTo(17,8);a.moveTo(5,13);a.lineTo(5,21);a.lineTo(19,21);a.lineTo(19,13);break;case "find":c.drawCircle(10,10,6,p);a.moveTo(15,15);a.lineTo(21,21);break;case "home":a.moveTo(3,11);a.lineTo(12,3);a.lineTo(21,11);a.lineTo(21,21);a.lineTo(3,21);a.close();break;case "orion":p.setColor(Theme.accent);p.setStyle(Paint.Style.FILL);c.drawCircle(12,12,11,p);p.setColor(0xff26354e);c.drawCircle(12,12,8,p);p.setColor(0xfff5faff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.5f);c.drawCircle(12,12,5,p);break;case "tabs":c.drawRoundRect(3,3,21,21,4,4,p);p.setStyle(Paint.Style.FILL);p.setTextSize(11);p.setTextAlign(Paint.Align.CENTER);c.drawText(""+tabs.size(),12,16,p);break;default:p.setStyle(Paint.Style.FILL);for(int i=5;i<=19;i+=7)c.drawCircle(12,i,1.6f,p);}c.drawPath(a,p);c.restore();}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return PixelFormat.TRANSLUCENT;}}
+ static final String[] SHORTCUTS={"Home","Save bookmark","Reload page","New tab","Share page","Find in page"};
+ static final String[] SHORTCUT_GLYPHS={"home","bookmark","reload","plus","share","find"};
+ void updateToolbar(){if(navigation==null||navigation.getChildCount()<3)return;Button shortcut=(Button)navigation.getChildAt(2);int mode=getPreferences(0).getInt("shortcut",0);if(mode<0||mode>=SHORTCUTS.length)mode=0;final int m=mode;String label=SHORTCUTS[m];shortcut.setCompoundDrawables(null,new Glyph(SHORTCUT_GLYPHS[m]),null,null);shortcut.setContentDescription(label);shortcut.setTooltipText(label);shortcut.setOnClickListener(v->{if(m==1)save();else if(m==2)reloadActive();else if(m==3){if(geckoActive)closeGecko();newTab();}else if(m==4)sharePage();else if(m==5)findPage();else homeTap();});shortcut.setOnLongClickListener(m==0?v->{saveCurrentHomepage();return true;}:null);}
+ boolean secondary=false;static boolean forceRestore=false;
+ void openWindow(String url){android.app.ActivityManager am=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);if(am.getAppTasks().size()>=5){Toast.makeText(this,"5 windows open. Close one first.",Toast.LENGTH_SHORT).show();return;}Intent i=new Intent(this,MainActivity.class).putExtra("orion_window",true);if(url!=null)i.putExtra("orion_url",url);i.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT|Intent.FLAG_ACTIVITY_MULTIPLE_TASK|Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);}
+ void moveTabToWindow(){if(geckoActive||selected<0){Toast.makeText(this,"Only WebView tabs can move",Toast.LENGTH_SHORT).show();return;}WebView w=current();String u=w.getUrl();if(u==null||!allowed(u)){openWindow(null);return;}openWindow(u);content.removeAllViews();int previous=selected;tabs.remove(selected);w.destroy();selected=-1;if(tabs.isEmpty())newTab();else show(Math.min(previous,tabs.size()-1));}
+ void windowMenu(){new AlertDialog.Builder(this).setTitle("Windows (max 5)").setItems(new String[]{"New window","Move this tab to a new window"},(d,i)->{if(i==0)openWindow(null);else moveTabToWindow();}).show();}
+ void pickList(String title,String[] names,String key,Runnable after){int cur=getPreferences(0).getInt(key,0);new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(names,cur,(d,i)->{getPreferences(0).edit().putInt(key,i).apply();d.dismiss();after.run();}).show();}
+ void themePicker(){pickList("Theme",Theme.NAMES,"theme",()->{if(secondary){Toast.makeText(this,"Theme applies to new windows",Toast.LENGTH_SHORT).show();return;}flushSession();forceRestore=true;recreate();});}
+ void refreshTabletTabs(){if(tabletTabs==null)return;tabletTabs.removeAllViews();boolean wide=getResources().getConfiguration().screenWidthDp>=600;tabletTabs.setVisibility(wide?View.VISIBLE:View.GONE);if(!wide)return;HorizontalScrollView scroll=new HorizontalScrollView(this);LinearLayout strip=new LinearLayout(this);for(int i=0;i<tabs.size();i++){final int index=i;Button b=new Button(this);b.setAllCaps(false);b.setText(tabs.get(i).getTitle()==null?"Tab "+(i+1):tabs.get(i).getTitle());b.setMaxWidth(dp(180));b.setSingleLine(true);b.setTextColor(i==selected?Theme.accent:Theme.text);b.setOnClickListener(v->show(index));strip.addView(b);}Button add=new Button(this);add.setText("+");add.setContentDescription("New tab");add.setOnClickListener(v->newTab());strip.addView(add);scroll.addView(strip);tabletTabs.addView(scroll,new LinearLayout.LayoutParams(-1,-1));}
  static org.mozilla.geckoview.GeckoRuntime geckoRuntime;
  org.mozilla.geckoview.GeckoSession geckoSession;
  org.mozilla.geckoview.GeckoView geckoView;
@@ -875,7 +883,7 @@ public class MainActivity extends Activity {
   }catch(Exception ignored){/* Session corruption must never stop browsing. */}
  }
  boolean restoreSession(){
-  if(getPreferences(0).getInt("startup_mode",0)!=0)return false;
+  if(!forceRestore&&getPreferences(0).getInt("startup_mode",0)!=0)return false;forceRestore=false;
   java.io.File file=new java.io.File(getFilesDir(),"orion-session.json");
   if(!file.isFile()||file.length()<2||file.length()>2000000)return false;
   restoringSession=true;
@@ -915,7 +923,7 @@ public class MainActivity extends Activity {
  }
  void showHome(boolean gecko){
   hideHome();
-  FrameLayout page=new FrameLayout(this);page.setBackgroundColor(0xff171d28);
+  FrameLayout page=new FrameLayout(this);page.setBackgroundColor(Theme.bg);
   page.setContentDescription(gecko?"Orion Private Browser. Powered by GeckoView. Search or enter an address below.":"Orion Private Browser. Search or enter an address below.");
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
   LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -923,14 +931,14 @@ public class MainActivity extends Activity {
   column.setPadding(dp(16),top,dp(16),dp(24));
   android.widget.ImageView emblem=new android.widget.ImageView(this);emblem.setImageResource(R.drawable.orion_icon);emblem.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);emblem.setContentDescription("Orion logo");
   LinearLayout.LayoutParams emblemParams=new LinearLayout.LayoutParams(dp(88),dp(88));column.addView(emblem,emblemParams);
-  TextView title=new TextView(this);title.setText("Orion");title.setTextSize(32);title.setTextColor(0xfff1f5f9);
+  TextView title=new TextView(this);title.setText("Orion");title.setTextSize(32);title.setTextColor(Theme.text);
   title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setGravity(Gravity.CENTER);
   LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(16);column.addView(title,titleParams);
   TextView subtitle=new TextView(this);subtitle.setText("PRIVATE BROWSER");subtitle.setTextSize(12);subtitle.setLetterSpacing(.24f);
-  subtitle.setTextColor(0xffb9c6da);subtitle.setGravity(Gravity.CENTER);
+  subtitle.setTextColor(Theme.sub);subtitle.setGravity(Gravity.CENTER);
   LinearLayout.LayoutParams subParams=new LinearLayout.LayoutParams(-1,-2);subParams.topMargin=dp(8);column.addView(subtitle,subParams);
   TextView instruction=new TextView(this);instruction.setText("Search or enter an address below.");
-  instruction.setTextSize(16);instruction.setTextColor(0xffb9c6da);instruction.setGravity(Gravity.CENTER);
+  instruction.setTextSize(16);instruction.setTextColor(Theme.sub);instruction.setGravity(Gravity.CENTER);
   LinearLayout.LayoutParams instructionParams=new LinearLayout.LayoutParams(-1,-2);instructionParams.topMargin=dp(22);column.addView(instruction,instructionParams);
   TextView verLine=new TextView(this);verLine.setText("OrionX "+shortVersion());verLine.setTextSize(12);verLine.setTextColor(0xff7f8ea6);verLine.setGravity(Gravity.CENTER);column.addView(verLine,new LinearLayout.LayoutParams(-1,-2));
   if(geckoIncognito){
@@ -939,7 +947,7 @@ public class MainActivity extends Activity {
    banner.setBackground(round(0xff463758,14));banner.setPadding(dp(16),dp(12),dp(16),dp(12));
    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=dp(24);column.addView(banner,bp);
    TextView info=new TextView(this);info.setText("Private GeckoView storage stays separate from normal tabs. Closing Incognito ends the session. Websites, networks and downloaded files may still retain records.");
-   info.setTextSize(14);info.setTextColor(0xffb9c6da);info.setGravity(Gravity.CENTER);info.setLineSpacing(dp(3),1f);
+   info.setTextSize(14);info.setTextColor(Theme.sub);info.setGravity(Gravity.CENTER);info.setLineSpacing(dp(3),1f);
    LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,-2);ip.topMargin=dp(14);column.addView(info,ip);
    Button end=new Button(this);end.setAllCaps(false);end.setText("End Incognito session");end.setTextColor(0xfff5e9ff);
    end.setBackground(round(0xff463758,12));end.setMinHeight(dp(48));end.setOnClickListener(v->closeGecko());
@@ -974,7 +982,7 @@ public class MainActivity extends Activity {
    p.setColor(0xff428cff);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeWidth(3.2f);
    Path tail=new Path();tail.moveTo(12,20);tail.cubicTo(3,27,2,14,7,11);tail.cubicTo(10,9,11,13,8,15);c.drawPath(tail,p);
    p.setStyle(Paint.Style.FILL);p.setColor(0xff3ca9ff);c.save();c.rotate(-24,18,16);c.drawOval(11,11,23,21,p);c.restore();
-   c.drawCircle(25,10,5,p);p.setColor(0xff171d28);c.drawCircle(27,9,1,p);
+   c.drawCircle(25,10,5,p);p.setColor(Theme.bg);c.drawCircle(27,9,1,p);
    p.setColor(0xff3ca9ff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.4f);
    c.drawLine(14,18,9,24,p);c.drawLine(9,24,6,23,p);c.drawLine(9,24,8,27,p);
    c.drawLine(20,18,25,23,p);c.drawLine(25,23,28,21,p);c.drawLine(25,23,27,26,p);
@@ -985,7 +993,7 @@ public class MainActivity extends Activity {
  void loadGeckoUrl(String url){hideHome();geckoAddress=url;geckoSession.loadUri(url);if(!geckoIncognito)saveSession();}
  void loadWebUrl(WebView w,String url){homeTabs.remove(w);if(!geckoActive&&w==current())hideHome();w.loadUrl(url);saveSession();}
  
- Button geckoButton(String label,String description,Runnable action){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(18);b.setContentDescription(description);b.setTextColor(0xfff1f5f9);b.setMinHeight(dp(48));b.setMinWidth(dp(48));b.setPadding(0,0,0,0);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,10)));b.setOnClickListener(v->action.run());return b;}
+ Button geckoButton(String label,String description,Runnable action){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(18);b.setContentDescription(description);b.setTextColor(Theme.text);b.setMinHeight(dp(48));b.setMinWidth(dp(48));b.setPadding(0,0,0,0);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,10)));b.setOnClickListener(v->action.run());return b;}
   // Persist menu visibility by stable action ID, never by position.
  static final String[] MENU_IDS={"new_tab","engine","reload","find","bookmark","bookmarks","reading","history","import","share","reader","print","downloads","install","settings"};
  static final String[] MENU_TITLES={"New tab","Open in GeckoView","Reload page","Find in page","Save bookmark","Bookmarks","Reading list","History","Import browser data","Share link","Reader mode","Print / Save PDF","Downloads","Install and create shortcut","Settings"};
@@ -1041,9 +1049,9 @@ public class MainActivity extends Activity {
  void menu(){
   Dialog dialog=new Dialog(this);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
-  panel.setPadding(dp(16),dp(12),dp(16),dp(16));panel.setBackground(round(0xff293344,20));
+  panel.setPadding(dp(16),dp(12),dp(16),dp(16));panel.setBackground(round(Theme.panel,20));
   TextView title=new TextView(this);title.setText(geckoIncognito?"Orion · Incognito":geckoActive?"Orion · GeckoView":"Orion · WebView");
-  title.setTextSize(22);title.setTextColor(0xfff1f5f9);title.setPadding(dp(8),dp(8),0,dp(12));panel.addView(title);
+  title.setTextSize(22);title.setTextColor(Theme.text);title.setPadding(dp(8),dp(8),0,dp(12));panel.addView(title);
   ScrollView scroll=new ScrollView(this);LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.VERTICAL);
   scroll.addView(actions);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   // Both engines expose one stable set of actions. Unsupported GeckoView-only
@@ -1074,15 +1082,15 @@ public class MainActivity extends Activity {
     boolean unavailable=(requiresPage&&!canUsePage)||engineUnsupported||(geckoIncognito&&(ids[i].equals("bookmark")||ids[i].equals("import")||ids[i].equals("install")));
     if(engineUnsupported)labels[i]+=" · WebView only";
     Button button=new Button(this);button.setAllCaps(false);button.setText(labels[i]);
-    button.setTextColor(unavailable?0xff919bab:0xfff1f5f9);button.setTextSize(16);
+    button.setTextColor(unavailable?0xff919bab:Theme.text);button.setTextSize(16);
     button.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);button.setPadding(dp(16),0,dp(16),0);
     button.setEnabled(!unavailable);button.setContentDescription(labels[i]+(unavailable?", unavailable":""));
-    button.setBackground(unavailable?round(0xff293344,12):new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,12)));
+    button.setBackground(unavailable?round(Theme.panel,12):new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,12)));
     actions.addView(button,new LinearLayout.LayoutParams(-1,dp(48)));
     if(!unavailable)button.setOnClickListener(v->{dialog.dismiss();task.run();});
   }
   Button customise=new Button(this);customise.setText("Customise menu");customise.setAllCaps(false);
-  customise.setTextSize(16);customise.setTextColor(0xfff1f5f9);customise.setMinHeight(dp(56));
+  customise.setTextSize(16);customise.setTextColor(Theme.text);customise.setMinHeight(dp(56));
   customise.setContentDescription("Customise which Orion menu items are shown");
   customise.setOnClickListener(v->{dialog.dismiss();customiseMenu();});panel.addView(customise,new LinearLayout.LayoutParams(-1,dp(56)));
   dialog.setContentView(panel);dialog.show();Window win=dialog.getWindow();
@@ -1112,15 +1120,15 @@ public class MainActivity extends Activity {
  }
  void securityPrivacy(){
   Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);
-  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(0xff171d28);
+  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(Theme.bg);
   LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
-  heading.setPadding(dp(10),0,dp(16),0);heading.setBackgroundColor(0xff293344);
+  heading.setPadding(dp(10),0,dp(16),0);heading.setBackgroundColor(Theme.panel);
   Button backButton=new Button(this);backButton.setText("‹");backButton.setTextSize(28);
-  backButton.setContentDescription("Close security and privacy");backButton.setTextColor(0xfff1f5f9);
-  backButton.setBackground(round(0xff293344,12));backButton.setOnClickListener(v->dialog.dismiss());
+  backButton.setContentDescription("Close security and privacy");backButton.setTextColor(Theme.text);
+  backButton.setBackground(round(Theme.panel,12));backButton.setOnClickListener(v->dialog.dismiss());
   heading.addView(backButton,new LinearLayout.LayoutParams(dp(48),dp(56)));
   TextView title=new TextView(this);title.setText("Orion · Security and privacy");title.setTextSize(18);
-  title.setTextColor(0xfff1f5f9);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+  title.setTextColor(Theme.text);title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
   title.setCompoundDrawables(new Glyph("orion"),null,null,null);title.setCompoundDrawablePadding(dp(10));
   heading.addView(title,new LinearLayout.LayoutParams(0,dp(56),1));page.addView(heading);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
@@ -1133,7 +1141,7 @@ public class MainActivity extends Activity {
     if(geckoIncognito)closeGecko();else openIncognito();
   });
   TextView note=new TextView(this);note.setText("Private browsing protects local session data, not your identity or network connections.");
-  note.setTextSize(14);note.setTextColor(0xffb9c6da);note.setPadding(dp(16),0,dp(16),dp(12));panel.addView(note);
+  note.setTextSize(14);note.setTextColor(Theme.sub);note.setPadding(dp(16),0,dp(16),dp(12));panel.addView(note);
   settingRow(panel,"What Incognito does and doesn't hide","Cookies, history, screenshots, downloads and network visibility",()->incognitoExplained());
   section(panel,"TRACKERS AND CONTENT");
   toggle(panel,"Ad blocker (WebView)","adblock",true);
@@ -1184,7 +1192,7 @@ public class MainActivity extends Activity {
  }
  TextView downloadLabel(String text,int size){
   TextView label=new TextView(this);label.setText(text);label.setTextSize(size);
-  label.setTextColor(size>=17?0xfff1f5f9:0xffb9c6da);
+  label.setTextColor(size>=17?Theme.text:Theme.sub);
   label.setPadding(dp(4),dp(6),dp(4),dp(4));return label;
  }
  int downloadColour(int percentage){
@@ -1324,16 +1332,16 @@ public class MainActivity extends Activity {
  }
  void showReaderText(String text){
   Dialog dialog=new Dialog(this);
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setBackgroundColor(0xff171d28);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setBackgroundColor(Theme.bg);
   Button close=new Button(this);close.setText("Close reader");close.setAllCaps(false);close.setMinHeight(dp(48));close.setOnClickListener(v->dialog.dismiss());panel.addView(close);
   ScrollView scroll=new ScrollView(this);TextView article=new TextView(this);
   article.setText(text.length()>150000?text.substring(0,150000):text);
-  article.setTextColor(0xfff1f5f9);article.setTextSize(18);article.setLineSpacing(dp(5),1.2f);
+  article.setTextColor(Theme.text);article.setTextSize(18);article.setLineSpacing(dp(5),1.2f);
   article.setPadding(dp(24),dp(16),dp(24),dp(24));article.setTextIsSelectable(true);
   scroll.addView(article);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   dialog.setContentView(panel);dialog.show();dialog.getWindow().setLayout(-1,-1);
  }
- void readerMode(){if(geckoActive){geckoReaderMode();return;}WebView target=current();if(!allowed(target.getUrl()))return;target.evaluateJavascript("(function(){var e=document.querySelector('article,main,[role=main]')||document.body;return e?e.innerText.slice(0,150000):'';})()",value->{if(isDestroyed()||target!=current())return;String body;try{Object parsed=new org.json.JSONTokener(value).nextValue();body=parsed instanceof String?(String)parsed:"";}catch(Exception e){body="";}if(body.trim().isEmpty()){Toast.makeText(this,"No readable text found",Toast.LENGTH_SHORT).show();return;}Dialog dialog=new Dialog(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setBackgroundColor(0xff171d28);Button close=new Button(this);close.setText("Close reader");close.setOnClickListener(v->dialog.dismiss());panel.addView(close);ScrollView scroll=new ScrollView(this);TextView article=new TextView(this);article.setText(body);article.setTextColor(0xfff1f5f9);article.setTextSize(18);article.setLineSpacing(dp(5),1.2f);article.setPadding(dp(24),dp(16),dp(24),dp(24));article.setTextIsSelectable(true);scroll.addView(article);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));dialog.setContentView(panel);dialog.show();dialog.getWindow().setLayout(-1,-1);});}
+ void readerMode(){if(geckoActive){geckoReaderMode();return;}WebView target=current();if(!allowed(target.getUrl()))return;target.evaluateJavascript("(function(){var e=document.querySelector('article,main,[role=main]')||document.body;return e?e.innerText.slice(0,150000):'';})()",value->{if(isDestroyed()||target!=current())return;String body;try{Object parsed=new org.json.JSONTokener(value).nextValue();body=parsed instanceof String?(String)parsed:"";}catch(Exception e){body="";}if(body.trim().isEmpty()){Toast.makeText(this,"No readable text found",Toast.LENGTH_SHORT).show();return;}Dialog dialog=new Dialog(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setBackgroundColor(Theme.bg);Button close=new Button(this);close.setText("Close reader");close.setOnClickListener(v->dialog.dismiss());panel.addView(close);ScrollView scroll=new ScrollView(this);TextView article=new TextView(this);article.setText(body);article.setTextColor(Theme.text);article.setTextSize(18);article.setLineSpacing(dp(5),1.2f);article.setPadding(dp(24),dp(16),dp(24),dp(24));article.setTextIsSelectable(true);scroll.addView(article);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));dialog.setContentView(panel);dialog.show();dialog.getWindow().setLayout(-1,-1);});}
  void printPage(){if(geckoActive){if(geckoSession!=null&&allowed(geckoAddress))geckoSession.printPageContent();return;}if(!allowed(current().getUrl()))return;android.print.PrintManager manager=(android.print.PrintManager)getSystemService(PRINT_SERVICE);if(manager!=null)manager.print("Orion webpage",current().createPrintDocumentAdapter("Orion webpage"),new android.print.PrintAttributes.Builder().build());}
  void sharePage(){String u=geckoActive?geckoAddress:current().getUrl();if(allowed(u)){Intent intent=new Intent(Intent.ACTION_SEND);intent.setType("text/plain");intent.putExtra(Intent.EXTRA_TEXT,u);startActivity(Intent.createChooser(intent,"Share link"));}}
  void shareCurrentPageToAi(){
@@ -1388,7 +1396,7 @@ public class MainActivity extends Activity {
   }else loadWebUrl(current(),url);
  }
  void newTab(){if(tabs.size()>=20){Toast.makeText(this,"20 tabs open. Close a tab first.",Toast.LENGTH_SHORT).show();return;}WebView w=new WebView(this);WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSafeBrowsingEnabled(true);CookieManager.getInstance().setAcceptThirdPartyCookies(w,false);
- w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString()))return true;if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:0xfff1f5f9);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
+ w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString()))return true;if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:Theme.text);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
  w.setWebChromeClient(new WebChromeClient(){@Override public void onProgressChanged(WebView v,int p){if(selected>=0&&v==current()){progress.setProgress(p);progress.setVisibility(p<100?View.VISIBLE:View.INVISIBLE);}}@Override public void onPermissionRequest(PermissionRequest r){mediaPermission(w,r);}@Override public void onPermissionRequestCanceled(PermissionRequest r){if(pendingMedia==r)pendingMedia=null;}@Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback cb){locationPermission(w,origin,cb); }});
  w.setDownloadListener((url,ua,disposition,mime,length)->downloadPage(url,disposition,mime));applySettings(w);tabs.add(w);show(tabs.size()-1);home(w);saveSession();}
  PermissionRequest pendingMedia; WebView permissionTab; String[] mediaResources; GeolocationPermissions.Callback pendingLocation; String locationOrigin;
@@ -1402,8 +1410,8 @@ public class MainActivity extends Activity {
  void chooseTab(){String[] names=new String[tabs.size()];for(int i=0;i<names.length;i++)names[i]=tabs.get(i).getTitle()==null?"New tab":tabs.get(i).getTitle();new AlertDialog.Builder(this).setTitle("Tabs").setItems(names,(d,i)->show(i)).setPositiveButton("Archived tabs",(d,i)->archivedTabs()).setNeutralButton("Close current",(d,i)->{WebView w=current();content.removeAllViews();int previous=selected;tabs.remove(selected);w.destroy();selected=-1;if(tabs.isEmpty())newTab();else show(Math.min(previous,tabs.size()-1));}).show();}
  void archivedTabs(){String[] urls=new TreeSet<>(getPreferences(0).getStringSet("archived_tabs",Collections.emptySet())).toArray(new String[0]);new AlertDialog.Builder(this).setTitle("Archived tabs").setItems(urls,(d,i)->{if(tabs.size()>=20){Toast.makeText(this,"Close a tab before restoring",Toast.LENGTH_SHORT).show();return;}newTab();navigate(urls[i]);Set<String> set=new HashSet<>(Arrays.asList(urls));set.remove(urls[i]);getPreferences(0).edit().putStringSet("archived_tabs",set).apply();}).setPositiveButton("Archive current",(d,i)->{String url=current().getUrl();if(!allowed(url))return;Set<String> set=new HashSet<>(getPreferences(0).getStringSet("archived_tabs",Collections.emptySet()));set.add(url);getPreferences(0).edit().putStringSet("archived_tabs",set).apply();WebView w=current();content.removeAllViews();int index=selected;tabs.remove(index);selected=-1;w.destroy();if(tabs.isEmpty())newTab();else show(Math.min(index,tabs.size()-1));}).setNegativeButton("Close",null).show();}
  void save(){if(geckoIncognito){Toast.makeText(this,"Bookmarks are not saved in Incognito",Toast.LENGTH_SHORT).show();return;}String u=geckoActive?geckoAddress:current().getUrl();if(!allowed(u))return;Set<String> set=new HashSet<>(getPreferences(0).getStringSet("bookmarks",Collections.emptySet()));set.add(u);getPreferences(0).edit().putStringSet("bookmarks",set).apply();Toast.makeText(this,"Bookmark saved",Toast.LENGTH_SHORT).show();}
- void bookmarks(){Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(0xff171d28);Button close=new Button(this);close.setText("‹ Bookmarks");close.setOnClickListener(v->dialog.dismiss());page.addView(close);EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Search bookmarks");search.setTextColor(0xfff1f5f9);search.setHintTextColor(0xffb9c6da);page.addView(search);Button add=new Button(this);add.setText("Add bookmark");page.addView(add);ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
- Runnable refresh=()->{list.removeAllViews();String q=search.getText().toString().toLowerCase(Locale.ROOT);TreeSet<String> urls=new TreeSet<>(getPreferences(0).getStringSet("bookmarks",Collections.emptySet()));for(String u:urls){if(!u.toLowerCase(Locale.ROOT).contains(q))continue;LinearLayout row=new LinearLayout(this);Button open=new Button(this);open.setAllCaps(false);open.setText(u);open.setOnClickListener(v->{dialog.dismiss();navigate(u);});row.addView(open,new LinearLayout.LayoutParams(0,-2,1));Button edit=new Button(this);edit.setText("Edit");edit.setOnClickListener(v->editBookmark(u,()->{dialog.dismiss();bookmarks();}));row.addView(edit);list.addView(row);}if(list.getChildCount()==0){TextView empty=new TextView(this);empty.setText("No matching bookmarks");empty.setTextColor(0xffb9c6da);empty.setPadding(dp(16),dp(16),dp(16),dp(16));list.addView(empty);}};
+ void bookmarks(){Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(Theme.bg);Button close=new Button(this);close.setText("‹ Bookmarks");close.setOnClickListener(v->dialog.dismiss());page.addView(close);EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Search bookmarks");search.setTextColor(Theme.text);search.setHintTextColor(Theme.sub);page.addView(search);Button add=new Button(this);add.setText("Add bookmark");page.addView(add);ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+ Runnable refresh=()->{list.removeAllViews();String q=search.getText().toString().toLowerCase(Locale.ROOT);TreeSet<String> urls=new TreeSet<>(getPreferences(0).getStringSet("bookmarks",Collections.emptySet()));for(String u:urls){if(!u.toLowerCase(Locale.ROOT).contains(q))continue;LinearLayout row=new LinearLayout(this);Button open=new Button(this);open.setAllCaps(false);open.setText(u);open.setOnClickListener(v->{dialog.dismiss();navigate(u);});row.addView(open,new LinearLayout.LayoutParams(0,-2,1));Button edit=new Button(this);edit.setText("Edit");edit.setOnClickListener(v->editBookmark(u,()->{dialog.dismiss();bookmarks();}));row.addView(edit);list.addView(row);}if(list.getChildCount()==0){TextView empty=new TextView(this);empty.setText("No matching bookmarks");empty.setTextColor(Theme.sub);empty.setPadding(dp(16),dp(16),dp(16),dp(16));list.addView(empty);}};
  search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){refresh.run();}public void afterTextChanged(android.text.Editable e){}});add.setOnClickListener(v->editBookmark(null,refresh));refresh.run();dialog.setContentView(page);dialog.show();dialog.getWindow().setLayout(-1,-1);page.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(i.left,i.top,i.right,i.bottom);}else{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());}return insets;});page.requestApplyInsets();}
  void importBrowserData(){
  boolean hasImportedPasswords=new java.io.File(getFilesDir(),"imported_passwords.enc").length()>0;
@@ -1416,7 +1424,7 @@ public class MainActivity extends Activity {
    @Override public View getView(int position,View convertView,android.view.ViewGroup parent){
     View view=super.getView(position,convertView,parent);
     boolean enabled=isEnabled(position);
-    if(view instanceof TextView)((TextView)view).setTextColor(enabled?0xfff1f5f9:0xff919bab);
+    if(view instanceof TextView)((TextView)view).setTextColor(enabled?Theme.text:0xff919bab);
     view.setEnabled(enabled);
     return view;
    }
@@ -1483,9 +1491,9 @@ public class MainActivity extends Activity {
  void historyLibrary(){
   org.json.JSONArray entries;try{entries=new org.json.JSONArray(getPreferences(0).getString("recent_history","[]"));}catch(Exception e){entries=new org.json.JSONArray();}
   final org.json.JSONArray saved=entries;
-  Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(0xff171d28);
-  Button close=geckoButton("‹","Close history",()->dialog.dismiss());LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xff293344);header.addView(close,new LinearLayout.LayoutParams(dp(56),dp(56)));
-  TextView title=new TextView(this);title.setText("Browsing history");title.setTextColor(0xfff1f5f9);title.setTextSize(20);header.addView(title,new LinearLayout.LayoutParams(0,dp(56),1));page.addView(header);
+  Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(Theme.bg);
+  Button close=geckoButton("‹","Close history",()->dialog.dismiss());LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(Theme.panel);header.addView(close,new LinearLayout.LayoutParams(dp(56),dp(56)));
+  TextView title=new TextView(this);title.setText("Browsing history");title.setTextColor(Theme.text);title.setTextSize(20);header.addView(title,new LinearLayout.LayoutParams(0,dp(56),1));page.addView(header);
   ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);
   for(int i=0;i<saved.length();i++){final String u=saved.optString(i,"");if(allowed(u))settingRow(list,u,"Open page",()->{dialog.dismiss();navigate(u);});}
   page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -1493,18 +1501,18 @@ public class MainActivity extends Activity {
   dialog.setContentView(page);dialog.show();dialog.getWindow().setLayout(-1,-1);safeDialogInsets(page,dialog);
  }
  void readingList(){
-  Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(0xff171d28);
-  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(0xff293344);
-  header.addView(geckoButton("‹","Close reading list",()->dialog.dismiss()),new LinearLayout.LayoutParams(dp(56),dp(56)));TextView title=new TextView(this);title.setText("Reading list");title.setTextColor(0xfff1f5f9);title.setTextSize(20);header.addView(title);page.addView(header);
+  Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(Theme.bg);
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setBackgroundColor(Theme.panel);
+  header.addView(geckoButton("‹","Close reading list",()->dialog.dismiss()),new LinearLayout.LayoutParams(dp(56),dp(56)));TextView title=new TextView(this);title.setText("Reading list");title.setTextColor(Theme.text);title.setTextSize(20);header.addView(title);page.addView(header);
   ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   Runnable[] refresh={null};refresh[0]=()->{list.removeAllViews();TreeSet<String> items=new TreeSet<>(getPreferences(0).getStringSet("reading_list",Collections.emptySet()));Set<String> read=getPreferences(0).getStringSet("reading_read",Collections.emptySet());
    for(String u:items){LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
     Button open=geckoButton(read.contains(u)?"✓":"•","Open "+u,()->{dialog.dismiss();navigate(u);});row.addView(open,new LinearLayout.LayoutParams(dp(48),dp(56)));
-    TextView link=new TextView(this);link.setText(u);link.setTextColor(0xfff1f5f9);link.setSingleLine(true);link.setEllipsize(android.text.TextUtils.TruncateAt.END);link.setTextSize(14);link.setOnClickListener(v->{dialog.dismiss();navigate(u);});row.addView(link,new LinearLayout.LayoutParams(0,dp(56),1));
+    TextView link=new TextView(this);link.setText(u);link.setTextColor(Theme.text);link.setSingleLine(true);link.setEllipsize(android.text.TextUtils.TruncateAt.END);link.setTextSize(14);link.setOnClickListener(v->{dialog.dismiss();navigate(u);});row.addView(link,new LinearLayout.LayoutParams(0,dp(56),1));
     Button mark=geckoButton(read.contains(u)?"Unread":"Read", "Toggle read status for "+u,()->{Set<String> states=new HashSet<>(getPreferences(0).getStringSet("reading_read",Collections.emptySet()));if(!states.add(u))states.remove(u);getPreferences(0).edit().putStringSet("reading_read",states).apply();refresh[0].run();});row.addView(mark,new LinearLayout.LayoutParams(dp(78),dp(56)));
     Button remove=geckoButton("×","Remove "+u,()->{Set<String> listItems=new HashSet<>(getPreferences(0).getStringSet("reading_list",Collections.emptySet()));listItems.remove(u);getPreferences(0).edit().putStringSet("reading_list",listItems).apply();refresh[0].run();});row.addView(remove,new LinearLayout.LayoutParams(dp(48),dp(56)));list.addView(row);
    }
-   if(items.isEmpty()){TextView empty=new TextView(this);empty.setText("No saved articles");empty.setTextColor(0xffb9c6da);empty.setPadding(dp(16),dp(24),dp(16),dp(24));list.addView(empty);}
+   if(items.isEmpty()){TextView empty=new TextView(this);empty.setText("No saved articles");empty.setTextColor(Theme.sub);empty.setPadding(dp(16),dp(24),dp(16),dp(24));list.addView(empty);}
   };refresh[0].run();
   Button add=geckoButton("Add current page","Add current page to reading list",()->{String u=geckoActive?geckoAddress:current().getUrl();if(!allowed(u)){Toast.makeText(this,"Open a website first",Toast.LENGTH_SHORT).show();return;}Set<String> items=new HashSet<>(getPreferences(0).getStringSet("reading_list",Collections.emptySet()));items.add(u);getPreferences(0).edit().putStringSet("reading_list",items).apply();refresh[0].run();});page.addView(add,new LinearLayout.LayoutParams(-1,dp(56)));
   dialog.setContentView(page);dialog.show();dialog.getWindow().setLayout(-1,-1);safeDialogInsets(page,dialog);
@@ -1526,7 +1534,7 @@ public class MainActivity extends Activity {
    applyAll();
    if(enabled)clearResourceCaches(false);
   }
- void section(LinearLayout panel,String name){TextView t=new TextView(this);t.setText(name);t.setTextColor(0xff8ab4ff);t.setTextSize(13);t.setPadding(dp(16),dp(24),dp(16),dp(8));panel.addView(t);}
+ void section(LinearLayout panel,String name){TextView t=new TextView(this);t.setText(name);t.setTextColor(Theme.accent);t.setTextSize(13);t.setPadding(dp(16),dp(24),dp(16),dp(8));panel.addView(t);}
  void disabledSettingRow(LinearLayout panel,String title,String detail){
   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);
   row.setPadding(dp(16),dp(12),dp(16),dp(12));row.setMinimumHeight(dp(56));
@@ -1538,22 +1546,22 @@ public class MainActivity extends Activity {
   row.setEnabled(false);row.setClickable(false);row.setFocusable(false);
   panel.addView(row);
  }
- void settingRow(LinearLayout panel,String title,String detail,Runnable action){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(dp(16),dp(12),dp(16),dp(12));row.setMinimumHeight(dp(56));row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,8)));TextView a=new TextView(this);a.setText(title);a.setTextSize(16);a.setTextColor(0xfff1f5f9);row.addView(a);TextView b=new TextView(this);b.setText(detail);b.setTextSize(13);b.setTextColor(0xffb9c6da);row.addView(b);row.setFocusable(true);row.setOnClickListener(v->action.run());panel.addView(row);}
- void toggle(LinearLayout panel,String title,String key,boolean def){Switch sw=new Switch(this);sw.setText(title);sw.setTextColor(0xfff1f5f9);sw.setTextSize(16);sw.setPadding(dp(16),dp(8),dp(16),dp(8));sw.setMinHeight(dp(56));sw.setChecked(getPreferences(0).getBoolean(key,def));sw.setOnCheckedChangeListener((v,on)->{getPreferences(0).edit().putBoolean(key,on).apply();if(key.equals("zero_cache"))applyNoCachePreference(on);else applyAll();if(key.equals("easylist")||key.equals("easyprivacy"))AdBlocker.load(this,getPreferences(0));});panel.addView(sw);}
- void settings(){Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(0xff171d28);Button close=new Button(this);close.setText("‹  Settings");close.setAllCaps(false);close.setTextColor(0xfff1f5f9);close.setBackgroundColor(0xff293344);close.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);close.setPadding(dp(16),0,0,0);close.setMinHeight(dp(56));close.setOnClickListener(v->dialog.dismiss());page.addView(close);ScrollView scroll=new ScrollView(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(0,0,0,dp(24));scroll.addView(panel);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));String[] engines={"Google","DuckDuckGo","Bing","Yahoo","Kagi","Brave Search","Startpage","Ecosia","Qwant","Mojeek","Swisscows","Wikipedia"};
+ void settingRow(LinearLayout panel,String title,String detail,Runnable action){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(dp(16),dp(12),dp(16),dp(12));row.setMinimumHeight(dp(56));row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,8)));TextView a=new TextView(this);a.setText(title);a.setTextSize(16);a.setTextColor(Theme.text);row.addView(a);TextView b=new TextView(this);b.setText(detail);b.setTextSize(13);b.setTextColor(Theme.sub);row.addView(b);row.setFocusable(true);row.setOnClickListener(v->action.run());panel.addView(row);}
+ void toggle(LinearLayout panel,String title,String key,boolean def){Switch sw=new Switch(this);sw.setText(title);sw.setTextColor(Theme.text);sw.setTextSize(16);sw.setPadding(dp(16),dp(8),dp(16),dp(8));sw.setMinHeight(dp(56));sw.setChecked(getPreferences(0).getBoolean(key,def));sw.setOnCheckedChangeListener((v,on)->{getPreferences(0).edit().putBoolean(key,on).apply();if(key.equals("zero_cache"))applyNoCachePreference(on);else applyAll();if(key.equals("easylist")||key.equals("easyprivacy"))AdBlocker.load(this,getPreferences(0));});panel.addView(sw);}
+ void settings(){Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(Theme.bg);Button close=new Button(this);close.setText("‹  Settings");close.setAllCaps(false);close.setTextColor(Theme.text);close.setBackgroundColor(Theme.panel);close.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);close.setPadding(dp(16),0,0,0);close.setMinHeight(dp(56));close.setOnClickListener(v->dialog.dismiss());page.addView(close);ScrollView scroll=new ScrollView(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(0,0,0,dp(24));scroll.addView(panel);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));String[] engines={"Google","DuckDuckGo","Bing","Yahoo","Kagi","Brave Search","Startpage","Ecosia","Qwant","Mojeek","Swisscows","Wikipedia"};
  section(panel,"ACCOUNT");disabledSettingRow(panel,"Sync","Google sign-in and cross-device syncing are not connected");
  section(panel,"GENERAL");settingRow(panel,"On startup",new String[]{"Continue where I left off","Open homepage","Open a new tab"}[Math.max(0,Math.min(2,getPreferences(0).getInt("startup_mode",0)))],()->new AlertDialog.Builder(this).setTitle("On startup").setSingleChoiceItems(new String[]{"Continue where I left off","Open homepage","Open a new tab"},getPreferences(0).getInt("startup_mode",0),(d,i)->{getPreferences(0).edit().putInt("startup_mode",i).apply();d.dismiss();dialog.dismiss();settings();}).setNegativeButton("Cancel",null).show());settingRow(panel,"Search engine",engines[Math.max(0,Math.min(engines.length-1,getPreferences(0).getInt("engine",0)))],()->new AlertDialog.Builder(this).setTitle("Search engine").setSingleChoiceItems(engines,getPreferences(0).getInt("engine",0),(d,i)->{getPreferences(0).edit().putInt("engine",i).apply();d.dismiss();dialog.dismiss();settings();}).setNegativeButton("Cancel",null).show());
  toggle(panel,"Check for Orion updates automatically","update_check",true);settingRow(panel,"Check for updates now","Contacts api.github.com for the latest Orion test build",()->checkForUpdates(true));
  settingRow(panel,"Default browser",isDefaultBrowser()?"Orion is the default":"Choose Orion in Android's browser selector",()->requestDefaultBrowser());
  section(panel,"AI ASSISTANT");settingRow(panel,"Orion AI assistant",assistant!=null&&assistant.running()?"Working · tap to open":"Off · built-in assistant using your own API key",()->{dialog.dismiss();aiConnectSettings();});
-  section(panel,"DISPLAY");settingRow(panel,"Homepage weather","ECMWF IFS forecast · location, visibility and saved area",()->HomeWeather.settings(this));settingRow(panel,"Toolbar shortcut","Choose Home, Bookmark or Reload",()->new AlertDialog.Builder(this).setTitle("Toolbar shortcut").setSingleChoiceItems(new String[]{"Home","Bookmark","Reload"},getPreferences(0).getInt("shortcut",0),(d,i)->{getPreferences(0).edit().putInt("shortcut",i).apply();updateToolbar();d.dismiss();}).setNegativeButton("Cancel",null).show());toggle(panel,"Swipe across address bar to switch tabs","tab_swipe",true);toggle(panel,"Dark web pages (WebView · experimental)","darkpages",false);settingRow(panel,"Text size",getPreferences(0).getInt("zoom",100)+"%",()->{String[] labels={"75%","100%","125%","150%","200%"};int[] sizes={75,100,125,150,200};new AlertDialog.Builder(this).setTitle("Text size").setItems(labels,(d,i)->{getPreferences(0).edit().putInt("zoom",sizes[i]).apply();applyAll();dialog.dismiss();settings();}).show();});toggle(panel,"Desktop websites (WebView)","desktop",false);
+  section(panel,"DISPLAY");settingRow(panel,"Homepage weather","ECMWF IFS forecast · location, visibility and saved area",()->HomeWeather.settings(this));settingRow(panel,"Toolbar shortcut","Home, bookmark, reload, new tab, share or find",()->pickList("Toolbar shortcut",SHORTCUTS,"shortcut",()->updateToolbar()));toggle(panel,"Swipe across address bar to switch tabs","tab_swipe",true);toggle(panel,"Dark web pages (WebView · experimental)","darkpages",false);settingRow(panel,"Text size",getPreferences(0).getInt("zoom",100)+"%",()->{String[] labels={"75%","100%","125%","150%","200%"};int[] sizes={75,100,125,150,200};new AlertDialog.Builder(this).setTitle("Text size").setItems(labels,(d,i)->{getPreferences(0).edit().putInt("zoom",sizes[i]).apply();applyAll();dialog.dismiss();settings();}).show();});toggle(panel,"Desktop websites (WebView)","desktop",false);
  settingRow(panel,"Security and privacy","Use the Orion icon at the right of the bottom toolbar",()->{dialog.dismiss();securityPrivacy();});
  settingRow(panel,"Shields & privacy","HTTPS upgrade, AMP, tracking links, cookies, Safe Browsing, private tabs",()->shieldsSettings());
  settingRow(panel,"Media","Widevine, background play, YouTube options",()->mediaSettings());
  settingRow(panel,"Appearance","Address bar position, night mode, desktop sites",()->appearanceSettings());
  section(panel,"BROWSER DATA");settingRow(panel,"Bookmarks","Saved websites",()->bookmarks());settingRow(panel,"Reading list","Saved pages and read status",()->readingList());settingRow(panel,"Browsing history","Recent visited pages",()->historyLibrary());
   if(geckoIncognito)disabledSettingRow(panel,"Import browser data","Leave Incognito before importing into the normal browser");else settingRow(panel,"Import browser data","Bookmarks, password options and cookie limitations",()->importBrowserData());
- section(panel,"AUTOFILL");toggle(panel,"Offer to fill saved logins (WebView tabs; fills only when you tap)","autofill_offer",true);section(panel,"PLANNED FEATURES");disabledSettingRow(panel,"Extensions","Installing and managing GeckoView extensions is not implemented");disabledSettingRow(panel,"Orion Connect","Cross-device push links and encrypted sync are not connected");section(panel,"ABOUT");settingRow(panel,"Orion Private Browser",installedVersion(),()->new AlertDialog.Builder(this).setTitle("About Orion").setMessage("Experimental private browser. Google sign-in, Orion Connect, extensions and password autofill are not implemented. Incognito uses a separate GeckoView private session, but device verification remains outstanding.").setPositiveButton("OK",null).show());
+ section(panel,"AUTOFILL");toggle(panel,"Offer to fill saved logins (WebView tabs; fills only when you tap)","autofill_offer",true);section(panel,"PLANNED FEATURES");settingRow(panel,"Extensions (GeckoView only)","Install from addons.mozilla.org; runs in GeckoView and Incognito tabs",()->extensionsSettings());disabledSettingRow(panel,"Orion Connect","Cross-device push links and encrypted sync are not connected");section(panel,"ABOUT");settingRow(panel,"Orion Private Browser",installedVersion(),()->new AlertDialog.Builder(this).setTitle("About Orion").setMessage("Experimental private browser. Google sign-in, Orion Connect, extensions and password autofill are not implemented. Incognito uses a separate GeckoView private session, but device verification remains outstanding.").setPositiveButton("OK",null).show());
  dialog.setContentView(page);dialog.show();dialog.getWindow().setLayout(-1,-1);dialog.getWindow().getDecorView().setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());page.setPadding(i.left,i.top,i.right,i.bottom);}return insets;});dialog.getWindow().getDecorView().requestApplyInsets();}
  void startDnsVpn(){
   if(android.net.VpnService.prepare(this)!=null){Toast.makeText(this,"VPN permission required",Toast.LENGTH_LONG).show();return;}
@@ -1585,7 +1593,7 @@ public class MainActivity extends Activity {
   },"orion-install-"+key).start();
  }
  void updateFilters(){Toast.makeText(this,"Updating filter lists…",Toast.LENGTH_SHORT).show();new Thread(()->{String result;try{AdBlocker.update(this,"easylist");AdBlocker.update(this,"easyprivacy");AdBlocker.load(this,getPreferences(0));result="Filter lists updated. Reopen privacy settings to enable them; reload pages to apply.";}catch(Exception e){result="Filter update incomplete. Previous lists retained where possible.";}final String msg=result;runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,msg,Toast.LENGTH_LONG).show();});}).start();}
- void sitePermissions(){Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(0xff171d28);Button close=geckoButton("‹","Back to browser",()->dialog.dismiss());LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.setBackgroundColor(0xff293344);heading.addView(close,new LinearLayout.LayoutParams(dp(56),dp(56)));TextView name=new TextView(this);name.setText("Site permissions");name.setTextSize(20);name.setTextColor(0xfff1f5f9);heading.addView(name);page.addView(heading);ScrollView scroll=new ScrollView(this);LinearLayout options=new LinearLayout(this);options.setOrientation(LinearLayout.VERTICAL);options.setPadding(dp(8),dp(16),dp(8),dp(24));scroll.addView(options);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));TextView explain=new TextView(this);explain.setText("Camera, microphone and location settings apply to both engines on secure HTTPS sites. Android system permission is also required. GeckoView notification requests are blocked in this test build.");explain.setTextSize(14);explain.setTextColor(0xffb9c6da);explain.setPadding(dp(12),0,dp(12),dp(16));options.addView(explain);permissionChoice(options,"Camera","site_camera");permissionChoice(options,"Microphone","site_microphone");permissionChoice(options,"Approximate location","site_location");settingRow(options,"Android app permissions","Manage camera, microphone and location access in Android settings",()->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));dialog.setContentView(page);dialog.show();Window win=dialog.getWindow();win.setLayout(-1,-1);win.setStatusBarColor(0xff171d28);win.setNavigationBarColor(0xff171d28);win.getDecorView().setSystemUiVisibility(0);page.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets b=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());page.setPadding(b.left,b.top,b.right,b.bottom);}else page.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});page.requestApplyInsets();}
+ void sitePermissions(){Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(Theme.bg);Button close=geckoButton("‹","Back to browser",()->dialog.dismiss());LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.setBackgroundColor(Theme.panel);heading.addView(close,new LinearLayout.LayoutParams(dp(56),dp(56)));TextView name=new TextView(this);name.setText("Site permissions");name.setTextSize(20);name.setTextColor(Theme.text);heading.addView(name);page.addView(heading);ScrollView scroll=new ScrollView(this);LinearLayout options=new LinearLayout(this);options.setOrientation(LinearLayout.VERTICAL);options.setPadding(dp(8),dp(16),dp(8),dp(24));scroll.addView(options);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));TextView explain=new TextView(this);explain.setText("Camera, microphone and location settings apply to both engines on secure HTTPS sites. Android system permission is also required. GeckoView notification requests are blocked in this test build.");explain.setTextSize(14);explain.setTextColor(Theme.sub);explain.setPadding(dp(12),0,dp(12),dp(16));options.addView(explain);permissionChoice(options,"Camera","site_camera");permissionChoice(options,"Microphone","site_microphone");permissionChoice(options,"Approximate location","site_location");settingRow(options,"Android app permissions","Manage camera, microphone and location access in Android settings",()->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));dialog.setContentView(page);dialog.show();Window win=dialog.getWindow();win.setLayout(-1,-1);win.setStatusBarColor(Theme.bg);win.setNavigationBarColor(Theme.bg);win.getDecorView().setSystemUiVisibility(0);page.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets b=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());page.setPadding(b.left,b.top,b.right,b.bottom);}else page.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});page.requestApplyInsets();}
  void permissionChoice(LinearLayout parent,String title,String key){String[] values={"Ask every time","Block","Allow on request"};int choice=Math.max(0,Math.min(2,getPreferences(0).getInt(key,0)));settingRow(parent,title,values[choice],()->new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(values,getPreferences(0).getInt(key,0),(d,i)->{getPreferences(0).edit().putInt(key,i).apply();d.dismiss();Toast.makeText(this,title+": "+values[i],Toast.LENGTH_SHORT).show();}).setNegativeButton("Cancel",null).show());}
  void privacy(){new AlertDialog.Builder(this).setTitle("Privacy protections").setMessage("HTTPS is preferred, but HTTP remains available after a warning. HTTP is unencrypted. WebView blocks third-party cookies; GeckoView uses its own cookie controls. Camera, microphone and location choices apply to secure HTTPS sites in both engines and require Android system permissions. GeckoView notification requests are blocked in this test build. Incognito uses GeckoView private mode with separate temporary site data; normal WebView tabs are unaffected. It does not conceal traffic from websites or networks, and downloads can remain on the device.").setNeutralButton("Site permissions",(d,i)->sitePermissions()).setPositiveButton("OK",null).show();}
 
@@ -1667,11 +1675,11 @@ public class MainActivity extends Activity {
  }
  void subPage(String titleText,java.util.function.Consumer<LinearLayout> fill){
   Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);
-  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(0xff171d28);
-  LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.setPadding(dp(10),0,dp(16),0);heading.setBackgroundColor(0xff293344);
-  Button back=new Button(this);back.setText("‹");back.setTextSize(28);back.setContentDescription("Back");back.setTextColor(0xfff1f5f9);back.setBackground(round(0xff293344,12));back.setOnClickListener(v->dialog.dismiss());
+  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(Theme.bg);
+  LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.setPadding(dp(10),0,dp(16),0);heading.setBackgroundColor(Theme.panel);
+  Button back=new Button(this);back.setText("‹");back.setTextSize(28);back.setContentDescription("Back");back.setTextColor(Theme.text);back.setBackground(round(Theme.panel,12));back.setOnClickListener(v->dialog.dismiss());
   heading.addView(back,new LinearLayout.LayoutParams(dp(48),dp(56)));
-  TextView t=new TextView(this);t.setText(titleText);t.setTextSize(18);t.setTextColor(0xfff1f5f9);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+  TextView t=new TextView(this);t.setText(titleText);t.setTextSize(18);t.setTextColor(Theme.text);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
   heading.addView(t,new LinearLayout.LayoutParams(0,dp(56),1));page.addView(heading);
   ScrollView scroll=new ScrollView(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(8),dp(8),dp(8),dp(28));
   scroll.addView(panel);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -1684,7 +1692,7 @@ public class MainActivity extends Activity {
   toggle(panel,"Auto-redirect AMP pages to the original page","amp_redirect",true);
   toggle(panel,"Remove tracking parameters from links (utm_, fbclid, gclid…)","strip_tracking",true);
   toggle(panel,"Block third-party cookies","block_3p",true);
-  Switch js=new Switch(this);js.setText("Block scripts (may break sites)");js.setTextColor(0xfff1f5f9);js.setTextSize(16);js.setPadding(dp(16),dp(8),dp(16),dp(8));js.setMinHeight(dp(56));
+  Switch js=new Switch(this);js.setText("Block scripts (may break sites)");js.setTextColor(Theme.text);js.setTextSize(16);js.setPadding(dp(16),dp(8),dp(16),dp(8));js.setMinHeight(dp(56));
   js.setChecked(!getPreferences(0).getBoolean("javascript",true));js.setOnCheckedChangeListener((b,on)->{getPreferences(0).edit().putBoolean("javascript",!on).apply();for(WebView w:tabs)applySettings(w);});panel.addView(js);
   toggle(panel,"Safe Browsing (Google, checks pages for known threats)","safe_browsing",true);
   toggle(panel,"Block ads and trackers (EasyList / EasyPrivacy domain rules)","adblock",true);
@@ -1714,13 +1722,66 @@ public class MainActivity extends Activity {
   disabledSettingRow(panel,"Block auto-dubbed videos","Not available: YouTube does not expose this to web pages");
  });}
  void appearanceSettings(){subPage("Orion Appearance",panel->{
-  section(panel,"TOOLBAR");
-  Switch top=new Switch(this);top.setText("Address bar at the top");top.setTextColor(0xfff1f5f9);top.setTextSize(16);top.setPadding(dp(16),dp(8),dp(16),dp(8));top.setMinHeight(dp(56));
+  section(panel,"THEME");settingRow(panel,"Browser theme",Theme.NAMES[Math.max(0,Math.min(Theme.NAMES.length-1,getPreferences(0).getInt("theme",0)))],()->themePicker());
+  section(panel,"TOOLBAR");settingRow(panel,"Toolbar shortcut",SHORTCUTS[Math.max(0,Math.min(SHORTCUTS.length-1,getPreferences(0).getInt("shortcut",0)))],()->pickList("Toolbar shortcut",SHORTCUTS,"shortcut",()->{updateToolbar();appearanceSettings();}));
+  section(panel,"WINDOWS");settingRow(panel,"Windows","Open a new window (max 5). Hold the tabs button for more",()->windowMenu());
+  Switch top=new Switch(this);top.setText("Address bar at the top");top.setTextColor(Theme.text);top.setTextSize(16);top.setPadding(dp(16),dp(8),dp(16),dp(8));top.setMinHeight(dp(56));
   top.setChecked(getPreferences(0).getBoolean("addr_top",false));top.setOnCheckedChangeListener((b,on)->{getPreferences(0).edit().putBoolean("addr_top",on).apply();applyAddressBarPosition();});panel.addView(top);
   toggle(panel,"Night mode: force dark for web content","darkpages",false);
   section(panel,"CONTENT");
   toggle(panel,"Request desktop sites","desktop",false);
  });}
+ org.mozilla.geckoview.WebExtensionController extController(){
+  if(geckoRuntime==null)geckoRuntime=org.mozilla.geckoview.GeckoRuntime.create(getApplicationContext());
+  org.mozilla.geckoview.WebExtensionController c=geckoRuntime.getWebExtensionController();
+  c.setPromptDelegate(new org.mozilla.geckoview.WebExtensionController.PromptDelegate(){
+   @Override public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.WebExtension.PermissionPromptResponse> onInstallPromptRequest(org.mozilla.geckoview.WebExtension ext,String[] perms,String[] origins,String[] data){
+    org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.WebExtension.PermissionPromptResponse> r=new org.mozilla.geckoview.GeckoResult<>();
+    runOnUiThread(()->{StringBuilder sb=new StringBuilder();for(String p:perms)sb.append("• ").append(p).append('\n');for(String o:origins)sb.append("• Access: ").append(o).append('\n');if(sb.length()==0)sb.append("No special permissions.");
+     new AlertDialog.Builder(this).setTitle("Add "+(ext.metaData!=null&&ext.metaData.name!=null?ext.metaData.name:"extension")+"?").setMessage(sb.toString()).setNegativeButton("Cancel",(d,i)->r.complete(new org.mozilla.geckoview.WebExtension.PermissionPromptResponse(false,false,false))).setPositiveButton("Add",(d,i)->r.complete(new org.mozilla.geckoview.WebExtension.PermissionPromptResponse(true,false,false))).setOnCancelListener(d->r.complete(new org.mozilla.geckoview.WebExtension.PermissionPromptResponse(false,false,false))).show();});
+    return r;}
+  });
+  return c;
+ }
+ static String extensionUri(String t){
+  if(t==null)return null;t=t.trim();if(t.isEmpty())return null;
+  if(t.matches("[A-Za-z0-9_.@-]{2,80}"))return "https://addons.mozilla.org/firefox/downloads/latest/"+t+"/latest.xpi";
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("^https://addons\\.mozilla\\.org/(?:[a-z-]+/)?(?:firefox/)?addon/([A-Za-z0-9_.@-]+)/?.*$").matcher(t);
+  if(m.matches())return "https://addons.mozilla.org/firefox/downloads/latest/"+m.group(1)+"/latest.xpi";
+  if(t.matches("^https://(addons\\.mozilla\\.org|addons\\.cdn\\.mozilla\\.net)/[^\\s]+\\.xpi(\\?[^\\s]*)?$"))return t;
+  return null;
+ }
+ void extensionsSettings(){subPage("Extensions (GeckoView only)",panel->{
+  TextView note=new TextView(this);note.setText("Extensions run only in GeckoView and Incognito tabs. WebView tabs do not load them. Only addons.mozilla.org add-ons are accepted.");note.setTextColor(Theme.sub);note.setTextSize(14);note.setPadding(dp(16),dp(8),dp(16),dp(8));panel.addView(note);
+  section(panel,"INSTALL");
+  EditText in=new EditText(this);in.setHint("AMO link or add-on slug, e.g. ublock-origin");in.setTextColor(Theme.text);in.setHintTextColor(Theme.sub);in.setSingleLine(true);in.setPadding(dp(16),dp(8),dp(16),dp(8));panel.addView(in);
+  LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
+  Button add=new Button(this);add.setAllCaps(false);add.setText("Install");
+  add.setOnClickListener(v->{String uri=extensionUri(in.getText().toString());if(uri==null){Toast.makeText(this,"Use an addons.mozilla.org link or add-on slug",Toast.LENGTH_LONG).show();return;}
+   try{extController().install(uri,org.mozilla.geckoview.WebExtensionController.INSTALLATION_METHOD_MANAGER).accept(e->runOnUiThread(()->{Toast.makeText(this,"Installed",Toast.LENGTH_SHORT).show();in.setText("");extRefresh(list);}),err->runOnUiThread(()->Toast.makeText(this,"Install failed or cancelled",Toast.LENGTH_LONG).show()));}
+   catch(Throwable t){Toast.makeText(this,"GeckoView unavailable: "+t.getMessage(),Toast.LENGTH_LONG).show();}});
+  panel.addView(add);
+  section(panel,"INSTALLED");panel.addView(list);extRefresh(list);
+ });}
+ void extRefresh(LinearLayout list){
+  list.removeAllViews();
+  try{extController().list().accept(items->runOnUiThread(()->{list.removeAllViews();
+   if(items==null||items.isEmpty()){TextView t=new TextView(this);t.setText("No extensions installed");t.setTextColor(Theme.sub);t.setPadding(dp(16),dp(8),dp(16),dp(8));list.addView(t);return;}
+   for(org.mozilla.geckoview.WebExtension ext:items){
+    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(dp(16),dp(8),dp(16),dp(8));
+    TextView name=new TextView(this);name.setText((ext.metaData!=null&&ext.metaData.name!=null?ext.metaData.name:ext.id)+(ext.metaData!=null&&ext.metaData.version!=null?"  "+ext.metaData.version:""));name.setTextColor(Theme.text);name.setTextSize(16);row.addView(name);
+    boolean en=ext.metaData!=null&&ext.metaData.enabled,pr=ext.metaData!=null&&ext.metaData.allowedInPrivateBrowsing;
+    LinearLayout btns=new LinearLayout(this);
+    Button b1=new Button(this);b1.setAllCaps(false);b1.setText(en?"Disable":"Enable");
+    b1.setOnClickListener(v->{org.mozilla.geckoview.WebExtensionController c=extController();(en?c.disable(ext,org.mozilla.geckoview.WebExtensionController.EnableSource.USER):c.enable(ext,org.mozilla.geckoview.WebExtensionController.EnableSource.USER)).accept(x->runOnUiThread(()->extRefresh(list)),err->{});});
+    Button b2=new Button(this);b2.setAllCaps(false);b2.setText(pr?"Incognito: on":"Incognito: off");
+    b2.setOnClickListener(v->extController().setAllowedInPrivateBrowsing(ext,!pr).accept(x->runOnUiThread(()->extRefresh(list)),err->{}));
+    Button b3=new Button(this);b3.setAllCaps(false);b3.setText("Remove");
+    b3.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Remove extension?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,i)->extController().uninstall(ext).accept(x->runOnUiThread(()->extRefresh(list)),err->{})).show());
+    btns.addView(b1);btns.addView(b2);btns.addView(b3);
+    HorizontalScrollView hs=new HorizontalScrollView(this);hs.addView(btns);row.addView(hs);list.addView(row);}
+  }),err->{});}catch(Throwable t){}
+ }
  void applyAddressBarPosition(){
   if(address==null||urlTools==null)return;
   View ab=(View)address.getParent();ViewGroup.LayoutParams abp=ab.getLayoutParams(),pp=progress.getLayoutParams();
