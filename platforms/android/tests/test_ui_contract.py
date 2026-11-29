@@ -442,6 +442,16 @@ class OrionRecoveryContract(unittest.TestCase):
         self.assertIn('if(!transfer.status.contains("standard download queued"))downloadAction(list,"Retry using standard download"', SOURCE)
 
 
+class OrionTestSigningContract(unittest.TestCase):
+    def test_updates_use_stable_key_and_channel_tag(self):
+        wf=(APP.parents[1]/".github/workflows/android-prototype.yml").read_text(encoding="utf-8")
+        self.assertIn("signing/orion-test.jks",wf)
+        self.assertIn("ORION_UPDATE_TAG",wf)
+        self.assertTrue((APP/"signing/orion-test.jks").exists())
+        uc=(APP/"app/src/main/java/uk/community/orion/UpdateChecker.java").read_text(encoding="utf-8")
+        self.assertIn("BuildConfig.UPDATE_TAG",uc)
+
+
 class OrionUpdaterContract(unittest.TestCase):
     UC = (APP / "app/src/main/java/uk/community/orion/UpdateChecker.java").read_text(encoding="utf-8")
     UR = (APP / "app/src/main/java/uk/community/orion/UpdateReceiver.java").read_text(encoding="utf-8")

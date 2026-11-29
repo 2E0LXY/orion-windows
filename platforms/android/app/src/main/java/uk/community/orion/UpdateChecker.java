@@ -13,7 +13,8 @@ import java.util.regex.*;
 
 /** In-app updater: looks up the latest published test build, verifies its SHA-256, and hands it to Android's PackageInstaller. */
 final class UpdateChecker {
- static final String RELEASE_API="https://api.github.com/repos/2E0LXY/orion-windows/releases/tags/android-latest-test";
+ // The release tag is fixed at build time (ORION_UPDATE_TAG) so each build channel updates from its own release.
+ static final String RELEASE_API="https://api.github.com/repos/2E0LXY/orion-windows/releases/tags/"+BuildConfig.UPDATE_TAG;
  interface Listener{void onStatus(String text,boolean finished);}
  interface Result{void done(Info info,String error);}
  static final class Info{

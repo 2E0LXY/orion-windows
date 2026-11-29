@@ -47,6 +47,14 @@ class AssistantContracts(unittest.TestCase):
             self.assertNotIn("ENCRYPT_MODE,key(),new GCMParameterSpec",src)
             self.assertIn("getIV()",src)
 
+    def test_model_list_comes_from_provider_and_has_manual_fallback(self):
+        self.assertIn("static java.util.List<String> listModels(",ASSIST)
+        self.assertIn('"https://api.anthropic.com/v1/models?limit=100"',ASSIST)
+        self.assertIn('"https://api.openai.com/v1/models"',ASSIST)
+        self.assertIn('GEMINI_BASE + "?pageSize=200"',ASSIST)
+        self.assertIn("Enter a name manually",MAIN)
+        self.assertIn("new Thread(()->{",MAIN[MAIN.index("void aiPickModel"):])
+
     def test_gemini_provider_uses_header_key_and_fixed_host(self):
         self.assertIn('"https://generativelanguage.googleapis.com/v1beta/models/"',ASSIST)
         self.assertIn('"x-goog-api-key"',ASSIST)

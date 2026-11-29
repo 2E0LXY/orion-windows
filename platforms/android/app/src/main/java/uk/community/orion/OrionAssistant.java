@@ -207,6 +207,36 @@ final class OrionAssistant {
   return out;
  }
 
+ /** Fetches the models the user's key can use, straight from the provider. Blocking: call off the UI thread. */
+ static java.util.List<String> listModels(String provider, String key) throws Exception {
+  java.util.ArrayList<String> ids = new java.util.ArrayList<>();
+  if (ANTHROPIC.equals(provider)) {
+   JSONObject r = request("GET", "https://api.anthropic.com/v1/models?limit=100", new String[][]{{"x-api-key", key}, {"anthropic-version", "2023-06-01"}}, null);
+   JSONArray data = r.optJSONArray("data");
+   for (int i = 0; data != null && i < data.length(); i++) ids.add(data.getJSONObject(i).getString("id"));
+  } else if (OPENAI.equals(provider)) {
+   JSONObject r = request("GET", "https://api.openai.com/v1/models", new String[][]{{"Authorization", "Bearer " + key}}, null);
+   JSONArray data = r.optJSONArray("data");
+   for (int i = 0; data != null && i < data.length(); i++) {
+    String id = data.getJSONObject(i).getString("id");
+    if (id.matches("^(gpt-|chatgpt-|o\\d).*") && !id.matches(".*(audio|realtime|transcribe|tts|image|embed|moderation|whisper|search|instruct).*")) ids.add(id);
+   }
+  } else {
+   JSONObject r = request("GET", GEMINI_BASE + "?pageSize=200", new String[][]{{"x-goog-api-key", key}}, null);
+   JSONArray data = r.optJSONArray("models");
+   for (int i = 0; data != null && i < data.length(); i++) {
+    JSONObject m = data.getJSONObject(i);
+    String name = m.optString("name");
+    JSONArray methods = m.optJSONArray("supportedGenerationMethods");
+    boolean ok = false;
+    for (int j = 0; methods != null && j < methods.length(); j++) if ("generateContent".equals(methods.optString(j))) ok = true;
+    if (ok && name.startsWith("models/gemini")) ids.add(name.substring(7));
+   }
+  }
+  java.util.Collections.sort(ids, java.util.Collections.reverseOrder());
+  return ids;
+ }
+
  private String runTool(String name, JSONObject args) throws Exception {
   String bad = validate(name, args);
   if (bad != null) { say("Tool", name + " rejected: " + bad); return "Error: " + bad; }
@@ -302,17 +332,20 @@ final class OrionAssistant {
  }
 
  // ---- HTTPS (only the two provider endpoints; no redirects) ---------------------------------------------------
- private static JSONObject post(String url, String[][] headers, JSONObject body) throws Exception {
-  if (!url.equals(ANTHROPIC_URL) && !url.equals(OPENAI_URL) && !url.startsWith(GEMINI_BASE)) throw new java.io.IOException("Endpoint not allowed");
+ private static JSONObject post(String url, String[][] headers, JSONObject body) throws Exception { return request("POST", url, headers, body); }
+ private static JSONObject request(String method, String url, String[][] headers, JSONObject body) throws Exception {
+  if (!url.startsWith("https://api.anthropic.com/v1/") && !url.startsWith("https://api.openai.com/v1/") && !url.startsWith(GEMINI_BASE)) throw new java.io.IOException("Endpoint not allowed");
   HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
   c.setInstanceFollowRedirects(false);
   c.setConnectTimeout(15000);
   c.setReadTimeout(HTTP_TIMEOUT_MS);
-  c.setRequestMethod("POST");
-  c.setDoOutput(true);
-  c.setRequestProperty("Content-Type", "application/json");
+  c.setRequestMethod(method);
   for (String[] h : headers) c.setRequestProperty(h[0], h[1]);
-  try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+  if (body != null) {
+   c.setDoOutput(true);
+   c.setRequestProperty("Content-Type", "application/json");
+   try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+  }
   int code = c.getResponseCode();
   InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
   String text = read(in);

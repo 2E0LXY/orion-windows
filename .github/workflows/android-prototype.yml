@@ -19,6 +19,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      ORION_UPDATE_TAG: ${{ github.ref == 'refs/heads/claude/android-ai-control' && 'android-claude-test' || 'android-latest-test' }}
     permissions:
       contents: write
     steps:
@@ -42,7 +44,8 @@ jobs:
             { echo "ORION_KEYSTORE=$RUNNER_TEMP/orion.jks"; echo "ORION_KEYSTORE_PASSWORD=$KS_PASS"; echo "ORION_KEY_ALIAS=$KS_ALIAS"; echo "ORION_KEY_PASSWORD=${KS_KEYPASS:-$KS_PASS}"; } >> "$GITHUB_ENV"
             echo "Using stable signing key"
           else
-            echo "No signing secrets: debug key varies per run, so in-app updates cannot install over an older build"
+            echo "No signing secrets: using the public TEST key in platforms/android/signing so test builds can update in place"
+            { echo "ORION_KEYSTORE=$GITHUB_WORKSPACE/platforms/android/signing/orion-test.jks"; echo "ORION_KEYSTORE_PASSWORD=orion-test"; echo "ORION_KEY_ALIAS=orion-test"; echo "ORION_KEY_PASSWORD=orion-test"; } >> "$GITHUB_ENV"
           fi
       - name: Source-level UI and packaging regression tests
         working-directory: platforms/android

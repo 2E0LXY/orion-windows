@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
   final int pi=Math.max(0,java.util.Arrays.asList(OrionAssistant.PROVIDER_IDS).indexOf(p));
   section(cfg,"ASSISTANT");
   settingRow(cfg,"Provider",OrionAssistant.PROVIDER_NAMES[pi],()->new AlertDialog.Builder(this).setTitle("Provider").setSingleChoiceItems(OrionAssistant.PROVIDER_NAMES,pi,(d,i)->{prefs.edit().putString("ai_provider",OrionAssistant.PROVIDER_IDS[i]).apply();d.dismiss();aiBuildConfig(cfg);}).setNegativeButton("Cancel",null).show());
-  settingRow(cfg,"Model",aiModelFor(p)+" · tap to change",()->promptText("Model name",aiModelFor(p),false,v->{if(!v.isEmpty())prefs.edit().putString("ai_model_"+p,v).apply();aiBuildConfig(cfg);}));
+  settingRow(cfg,"Model",aiModelFor(p)+" · tap to choose from your provider's list",()->aiPickModel(p,cfg));
   final boolean has=OrionAssistant.hasKey(prefs,p);
   settingRow(cfg,"API key",has?"Saved in Android Keystore · tap to replace":"Not set · tap to add your own key",()->promptText("Paste API key","",true,v->{if(v.isEmpty())return;try{OrionAssistant.saveKey(prefs,p,v);}catch(Exception e){Toast.makeText(this,"Could not store the key securely: "+e.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}aiBuildConfig(cfg);}));
   if(has)settingRow(cfg,"Remove API key","Delete the stored key from this phone",()->{OrionAssistant.clearKey(prefs,p);aiBuildConfig(cfg);});
@@ -213,6 +213,34 @@ public class MainActivity extends Activity {
    final String t=tool;
    settingRow(cfg,t,OrionAssistant.MODE_NAMES[Math.max(0,Math.min(2,prefs.getInt("ai_mode_"+t,OrionAssistant.MODE_ASK)))],()->aiPickMode(t,-2,cfg));
   }
+ }
+ void aiManualModel(String p,LinearLayout cfg){
+  promptText("Model name",aiModelFor(p),false,v->{if(!v.isEmpty())getPreferences(0).edit().putString("ai_model_"+p,v).apply();aiBuildConfig(cfg);});
+ }
+ void aiPickModel(String p,LinearLayout cfg){
+  String key=OrionAssistant.loadKey(getPreferences(0),p);
+  if(key==null){Toast.makeText(this,"Add your API key first to load the model list",Toast.LENGTH_LONG).show();aiManualModel(p,cfg);return;}
+  Toast.makeText(this,"Loading models from "+OrionAssistant.providerName(p)+"…",Toast.LENGTH_SHORT).show();
+  new Thread(()->{
+   try{
+    java.util.List<String> ids=OrionAssistant.listModels(p,key);
+    runOnUiThread(()->{
+     if(isFinishing()||isDestroyed())return;
+     if(ids.isEmpty()){Toast.makeText(this,"The provider returned no models",Toast.LENGTH_LONG).show();aiManualModel(p,cfg);return;}
+     String[] items=new String[ids.size()+1];for(int i=0;i<ids.size();i++)items[i]=ids.get(i);items[ids.size()]="Enter a name manually…";
+     int cur=ids.indexOf(aiModelFor(p));
+     new AlertDialog.Builder(this).setTitle("Model").setSingleChoiceItems(items,cur,(d,i)->{
+      d.dismiss();
+      if(i==ids.size()){aiManualModel(p,cfg);return;}
+      getPreferences(0).edit().putString("ai_model_"+p,ids.get(i)).apply();aiBuildConfig(cfg);
+     }).setNegativeButton("Cancel",null).show();
+    });
+   }catch(Exception e){
+    String msg=String.valueOf(e.getMessage());if(msg.length()>120)msg=msg.substring(0,120);
+    final String shown=msg;
+    runOnUiThread(()->{if(isFinishing()||isDestroyed())return;Toast.makeText(this,"Could not load models: "+shown,Toast.LENGTH_LONG).show();aiManualModel(p,cfg);});
+   }
+  },"orion-models").start();
  }
  void aiPickMode(String label,int all,LinearLayout cfg){
   SharedPreferences prefs=getPreferences(0);
