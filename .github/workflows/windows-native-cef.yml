@@ -74,6 +74,9 @@ jobs:
           call cef.py.cmd switch official stable
           if errorlevel 1 exit /b 1
           dir vendor\cef
+      - name: Fetch reflect-cpp (for OrionCodeGen)
+        shell: bash
+        run: git clone --depth 1 https://github.com/getml/reflect-cpp "$RUNNER_TEMP/rfl"
       - name: Install core module libs + generate native types/version header
         shell: cmd
         run: |
