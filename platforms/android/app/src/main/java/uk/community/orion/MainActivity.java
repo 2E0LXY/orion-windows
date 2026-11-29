@@ -28,7 +28,9 @@ public class MainActivity extends Activity {
  getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
  content=new FrameLayout(this);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
  updateBanner=new TextView(this);updateBanner.setTextSize(14);updateBanner.setTextColor(0xff0b1220);updateBanner.setBackgroundColor(0xff8ab4ff);updateBanner.setGravity(Gravity.CENTER);updateBanner.setMinHeight(dp(48));updateBanner.setPadding(dp(12),dp(8),dp(12),dp(8));updateBanner.setVisibility(View.GONE);updateBanner.setOnClickListener(v->installUpdate());root.addView(updateBanner,new LinearLayout.LayoutParams(-1,-2));
- UpdateChecker.listener=(text,finished)->runOnUiThread(()->{if(!isDestroyed())showUpdateBanner(text);});
+ UpdateChecker.listener=(text,finished)->runOnUiThread(()->{if(isDestroyed())return;showUpdateBanner(text);
+  if(finished&&text.startsWith("Update installed")){UpdateChecker.available=null;updateBanner.postDelayed(()->{if(UpdateChecker.available==null)updateBanner.setVisibility(View.GONE);UpdateChecker.statusText=null;},3000);}});
+ updateBanner.setOnLongClickListener(v->{if(!UpdateChecker.busy.get()){updateBanner.setVisibility(View.GONE);UpdateChecker.statusText=null;}return true;});
 
  progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgressTintList(ColorStateList.valueOf(0xff8ab4ff));root.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));progress.setVisibility(View.INVISIBLE);
  bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),dp(4),dp(8),dp(4));root.addView(bar);
@@ -115,7 +117,8 @@ public class MainActivity extends Activity {
  updateAiFab();
  }
  boolean aiInForeground=false;
- @Override protected void onResume(){super.onResume();updateAiFab();}
+ @Override protected void onResume(){super.onResume();updateAiFab();
+  try{UpdateChecker.Info av=UpdateChecker.available;if(av!=null&&UpdateChecker.installedCode(this)>=av.versionCode){UpdateChecker.available=null;UpdateChecker.statusText=null;updateBanner.setVisibility(View.GONE);}}catch(Exception ignored){}}
  @Override protected void onStart(){super.onStart();aiInForeground=true;}
  boolean aiCanControl(){return aiInForeground&&!geckoIncognito&&!isFinishing()&&!isDestroyed();}
  String aiPageInfo(){
@@ -514,6 +517,7 @@ public class MainActivity extends Activity {
   w.setAttributes(wl);
  }
 
+ String shortVersion(){try{android.content.pm.PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),0);return p.versionName+" (build "+(Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode)+")";}catch(Exception e){return "";}}
  String installedVersion(){try{android.content.pm.PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),0);return "Version "+p.versionName+" · Build "+(Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode);}catch(Exception e){return "Version unavailable";}}
  int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
  GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
@@ -773,7 +777,8 @@ public class MainActivity extends Activity {
  final Runnable sessionWriter=()->writeSession();
  boolean sessionClosed=false;
  TextView updateBanner;
- String updateAvailableText(UpdateChecker.Info info){return "Update available · build "+info.versionCode+" · tap to install";}
+ String versionNameOf(int code){return "0.1."+code;}
+ String updateAvailableText(UpdateChecker.Info info){String cur="";try{cur=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}return "Update available · "+versionNameOf(info.versionCode)+" (installed "+cur+") · tap to install, hold to hide";}
  void showUpdateBanner(String text){updateBanner.setText(text);updateBanner.setContentDescription(text);updateBanner.setVisibility(View.VISIBLE);}
  // Looks up the latest published test build (one small request to api.github.com, no identifiers). Automatic checks are at most every 12 h and can be switched off.
  void checkForUpdates(boolean manual){
@@ -924,6 +929,7 @@ public class MainActivity extends Activity {
   TextView instruction=new TextView(this);instruction.setText("Search or enter an address below.");
   instruction.setTextSize(16);instruction.setTextColor(0xffb9c6da);instruction.setGravity(Gravity.CENTER);
   LinearLayout.LayoutParams instructionParams=new LinearLayout.LayoutParams(-1,-2);instructionParams.topMargin=dp(22);column.addView(instruction,instructionParams);
+  TextView verLine=new TextView(this);verLine.setText("OrionX "+shortVersion());verLine.setTextSize(12);verLine.setTextColor(0xff7f8ea6);verLine.setGravity(Gravity.CENTER);column.addView(verLine,new LinearLayout.LayoutParams(-1,-2));
   if(geckoIncognito){
    TextView banner=new TextView(this);banner.setText("INCOGNITO · PRIVATE SESSION");
    banner.setTextColor(0xfff5e9ff);banner.setTextSize(15);banner.setGravity(Gravity.CENTER);
