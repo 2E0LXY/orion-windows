@@ -1,0 +1,61 @@
+name: Desktop test builds
+on:
+  push:
+    branches: [claude/desktop-builds]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # GTK >= 4.18 and libadwaita >= 1.7 are required; ubuntu-latest is too old.
+    container: ubuntu:25.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends g++ make cmake ninja-build pkg-config git ca-certificates curl \
+            python3 python3-gi golang gettext gperf ruby unifdef zip unzip xz-utils file \
+            libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev libsoup-3.0-dev libsecret-1-dev \
+            libbz2-dev libwebp-dev libfontconfig-dev libpango1.0-dev libglib2.0-dev \
+            blueprint-compiler gobject-introspection libgirepository1.0-dev
+          pkg-config --modversion gtk4 libadwaita-1 webkitgtk-6.0
+      - uses: actions/checkout@v4
+      - name: Fetch pinned third-party sources (WebKit skipped, system WebKitGTK is used)
+        run: |
+          git config --global submodule.app/src/core_module/third_party/WebKit.update none
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/kagisearch/orion-linux /tmp/upstream || true
+          ls /tmp/upstream || true
+          if [ -d /tmp/upstream/app/src/core_module/third_party ]; then
+            cp -a /tmp/upstream/app/src/core_module/third_party/. platforms/linux/app/src/core_module/third_party/
+          fi
+          ls platforms/linux/app/src/core_module/third_party
+      - name: Configure
+        working-directory: platforms/linux
+        run: cmake --preset linux-release
+      - name: Build
+        working-directory: platforms/linux
+        run: cmake --build --preset linux-release -j"$(nproc)"
+      - name: Package
+        working-directory: platforms/linux
+        run: |
+          cmake --install build/linux-release --prefix "$PWD/stage" || true
+          tar -C stage -czf "$GITHUB_WORKSPACE/Orion-Linux-test.tar.gz" . 
+          cd "$GITHUB_WORKSPACE" && sha256sum Orion-Linux-test.tar.gz | tee Orion-Linux-test.tar.gz.sha256
+      - name: Publish prerelease
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apt-get install -y gh >/dev/null 2>&1 || true
+          tag=desktop-claude-test
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Orion desktop test builds (unsigned, untested)" --notes "pending"
+          gh release upload "$tag" Orion-Linux-test.tar.gz Orion-Linux-test.tar.gz.sha256 --clobber
+          gh release edit "$tag" --notes "Linux test build from $GITHUB_SHA. Unsigned, unverified on a real desktop."
