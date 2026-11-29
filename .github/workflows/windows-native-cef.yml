@@ -71,9 +71,7 @@ jobs:
       - name: CEF (official Spotify CDN build) + wrapper
         shell: cmd
         run: |
-          call cef.py.cmd switch official latest
-          if errorlevel 1 exit /b 1
-          call cef.py.cmd setup
+          call cef.py.cmd switch official stable
           if errorlevel 1 exit /b 1
           dir vendor\cef
       - name: Build OrionBackend + OrionEngineB (Release)
