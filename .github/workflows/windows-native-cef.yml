@@ -74,9 +74,28 @@ jobs:
           call cef.py.cmd switch official stable
           if errorlevel 1 exit /b 1
           dir vendor\cef
+      - name: Install core module libs + generate native types/version header
+        shell: cmd
+        run: |
+          set B=%CD%\external\orion-gtk\app\src\core_module\build\core_module
+          cmake --install "%B%" --config Release
+          call ci\gen_native_types_ci.cmd
+          if errorlevel 1 exit /b 1
+          call scripts\gen_version_header.py.cmd VERSION OrionBackend\generated\orion_version.h
+          dir OrionBackend\generated
+          dir external\orion-gtk\app\src\core_module\build\install\lib
+      - name: Neutralise WebKit fetch / gcloud hooks (not needed for CEF)
+        shell: pwsh
+        run: |
+          $t = Get-Content Directory.Build.props -Raw
+          $t = [regex]::Replace($t, '<Target Name="_FetchWebKitSource".*?</Target>', '', 'Singleline')
+          $t = [regex]::Replace($t, '<Target Name="_SetupVcpkgEnv".*?</Target>', '', 'Singleline')
+          Set-Content Directory.Build.props $t
       - name: Build OrionBackend + OrionEngineB (Release)
         shell: cmd
         run: |
-          msbuild OrionBackend\OrionBackend.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:SolutionDir=%CD%\ /v:m
+          msbuild OrionBackend\OrionBackend.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:SolutionDir=%CD%\ /p:BuildProjectReferences=false /p:PreBuildEventUseInBuild=false /v:m
           if errorlevel 1 exit /b 1
-          msbuild OrionBackend\OrionEngineB.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:SolutionDir=%CD%\ /v:m
+          msbuild OrionBackend\OrionEngineB.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:SolutionDir=%CD%\ /p:BuildProjectReferences=false /p:PreBuildEventUseInBuild=false /v:m
+          if errorlevel 1 exit /b 1
+          dir x64\Release
