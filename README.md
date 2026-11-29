@@ -1,4 +1,6 @@
-# Orion Browser — community development
+# OrionX — an evolution of the Orion browser
+
+> **OrionX** is the new name of this project: an evolution of the existing Orion browser. Repository, package id (`uk.community.orion`) and release tags keep the old names for now so installs keep updating.
 
 Open-source **Orion** work covering **Windows, Linux, and Android**. This repository originated from Kagi's Orion for Windows release and now contains community experiments, including a native Android browser. **This is not an official Kagi-maintained release.**
 

@@ -1,4 +1,4 @@
-# Orion Community Browser for Android
+# OrionX for Android
 
 <img src="../../assets/orion-mark.svg" width="76" height="76" alt="Orion ring and star browser logo">
 
