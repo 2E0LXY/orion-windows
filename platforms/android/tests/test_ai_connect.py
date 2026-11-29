@@ -30,11 +30,21 @@ class AssistantContracts(unittest.TestCase):
 
     def test_every_tool_call_needs_approval_and_is_bounded(self):
         self.assertIn("host.requestApproval(name,",ASSIST.replace(" ",""))
+        self.assertIn("MODE_ASK = 0",ASSIST)
+        self.assertIn('getInt("ai_mode_"+tool,OrionAssistant.MODE_ASK)',MAIN)
+        self.assertIn("MODE_BLOCK",ASSIST)
+        self.assertIn("Always allow without asking?",MAIN)
         self.assertIn("MAX_STEPS = 10",ASSIST)
         self.assertIn("Only valid HTTPS URLs are allowed",ASSIST)
         self.assertIn('setNegativeButton("Deny"',MAIN)
         self.assertIn('setPositiveButton("Allow once"',MAIN)
         self.assertNotIn("evaluateJavascript(",ASSIST)
+
+    def test_gemini_provider_uses_header_key_and_fixed_host(self):
+        self.assertIn('"https://generativelanguage.googleapis.com/v1beta/models/"',ASSIST)
+        self.assertIn('"x-goog-api-key"',ASSIST)
+        self.assertIn('[A-Za-z0-9._-]{1,80}',ASSIST)
+        self.assertNotIn("?key=",ASSIST)
 
     def test_untrusted_page_content_is_marked_and_prompt_warns(self):
         self.assertIn("Untrusted website content",ASSIST)

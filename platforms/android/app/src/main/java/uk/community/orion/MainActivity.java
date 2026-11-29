@@ -184,6 +184,7 @@ public class MainActivity extends Activity {
      default:reply.complete("Tool unavailable");
     }
    }
+   @Override public int approvalMode(String tool){return getPreferences(0).getInt("ai_mode_"+tool,OrionAssistant.MODE_ASK);}
    @Override public void requestApproval(String tool,String detail,OrionAssistant.Approval cb){
     if(!aiCanControl()){cb.complete(false);return;}
     new AlertDialog.Builder(MainActivity.this)
@@ -199,13 +200,31 @@ public class MainActivity extends Activity {
   cfg.removeAllViews();
   SharedPreferences prefs=getPreferences(0);
   final String p=prefs.getString("ai_provider",OrionAssistant.ANTHROPIC);
-  final boolean claude=OrionAssistant.ANTHROPIC.equals(p);
+  final int pi=Math.max(0,java.util.Arrays.asList(OrionAssistant.PROVIDER_IDS).indexOf(p));
   section(cfg,"ASSISTANT");
-  settingRow(cfg,"Provider",OrionAssistant.PROVIDER_NAMES[claude?0:1],()->new AlertDialog.Builder(this).setTitle("Provider").setSingleChoiceItems(OrionAssistant.PROVIDER_NAMES,claude?0:1,(d,i)->{prefs.edit().putString("ai_provider",i==0?OrionAssistant.ANTHROPIC:OrionAssistant.OPENAI).apply();d.dismiss();aiBuildConfig(cfg);}).setNegativeButton("Cancel",null).show());
+  settingRow(cfg,"Provider",OrionAssistant.PROVIDER_NAMES[pi],()->new AlertDialog.Builder(this).setTitle("Provider").setSingleChoiceItems(OrionAssistant.PROVIDER_NAMES,pi,(d,i)->{prefs.edit().putString("ai_provider",OrionAssistant.PROVIDER_IDS[i]).apply();d.dismiss();aiBuildConfig(cfg);}).setNegativeButton("Cancel",null).show());
   settingRow(cfg,"Model",aiModelFor(p)+" · tap to change",()->promptText("Model name",aiModelFor(p),false,v->{if(!v.isEmpty())prefs.edit().putString("ai_model_"+p,v).apply();aiBuildConfig(cfg);}));
   final boolean has=OrionAssistant.hasKey(prefs,p);
   settingRow(cfg,"API key",has?"Saved in Android Keystore · tap to replace":"Not set · tap to add your own key",()->promptText("Paste API key","",true,v->{if(v.isEmpty())return;try{OrionAssistant.saveKey(prefs,p,v);}catch(Exception e){Toast.makeText(this,"Could not store the key securely",Toast.LENGTH_LONG).show();}aiBuildConfig(cfg);}));
   if(has)settingRow(cfg,"Remove API key","Delete the stored key from this phone",()->{OrionAssistant.clearKey(prefs,p);aiBuildConfig(cfg);});
+  section(cfg,"ACTION PERMISSIONS");
+  settingRow(cfg,"All actions","Set every action below at once",()->aiPickMode("All actions",-1,cfg));
+  for(String tool:OrionAssistant.TOOL_NAMES){
+   final String t=tool;
+   settingRow(cfg,t,OrionAssistant.MODE_NAMES[Math.max(0,Math.min(2,prefs.getInt("ai_mode_"+t,OrionAssistant.MODE_ASK)))],()->aiPickMode(t,-2,cfg));
+  }
+ }
+ void aiPickMode(String label,int all,LinearLayout cfg){
+  SharedPreferences prefs=getPreferences(0);
+  final boolean everything=all==-1;
+  int current=everything?-1:prefs.getInt("ai_mode_"+label,OrionAssistant.MODE_ASK);
+  new AlertDialog.Builder(this).setTitle(label).setSingleChoiceItems(OrionAssistant.MODE_NAMES,current,(d,i)->{
+   Runnable apply=()->{SharedPreferences.Editor e=prefs.edit();if(everything){for(String t:OrionAssistant.TOOL_NAMES)e.putInt("ai_mode_"+t,i);}else e.putInt("ai_mode_"+label,i);e.apply();aiBuildConfig(cfg);};
+   d.dismiss();
+   if(i==OrionAssistant.MODE_ALLOW){
+    new AlertDialog.Builder(this).setTitle("Always allow without asking?").setMessage("Web pages can contain text written to trick an AI into acting. Always-allow lets the assistant do this without your approval, including after reading page content. You can switch back at any time.").setNegativeButton("Cancel",null).setPositiveButton("Always allow",(x,y)->apply.run()).show();
+   }else apply.run();
+  }).setNegativeButton("Cancel",null).show();
  }
  void aiConnectSettings(){
   if(assistant==null)assistant=newAssistant();
@@ -238,7 +257,7 @@ public class MainActivity extends Activity {
   send.setOnClickListener(v->{
    String task=taskInput.getText().toString().trim();
    String p=prefs.getString("ai_provider",OrionAssistant.ANTHROPIC);
-   String name=OrionAssistant.ANTHROPIC.equals(p)?"Anthropic":"OpenAI";
+   String name=OrionAssistant.providerName(p);
    if(geckoIncognito){Toast.makeText(this,"Close Incognito before using the assistant",Toast.LENGTH_LONG).show();return;}
    String key=OrionAssistant.loadKey(prefs,p);
    if(key==null){Toast.makeText(this,"Add your API key first",Toast.LENGTH_LONG).show();return;}

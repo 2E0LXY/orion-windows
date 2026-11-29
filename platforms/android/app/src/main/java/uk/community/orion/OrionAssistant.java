@@ -36,12 +36,18 @@ final class OrionAssistant {
   void onStatusChanged();
   void perform(String tool, JSONObject args, Result response);
   void requestApproval(String tool, String detail, Approval response);
+  int approvalMode(String tool);
  }
  interface Approval { void complete(boolean accepted); }
  interface Result { void complete(String response); }
 
- static final String ANTHROPIC = "anthropic", OPENAI = "openai";
- static final String[] PROVIDER_NAMES = {"Anthropic (Claude)", "OpenAI (GPT)"};
+ static final String ANTHROPIC = "anthropic", OPENAI = "openai", GEMINI = "gemini";
+ static final String[] PROVIDER_IDS = {ANTHROPIC, OPENAI, GEMINI};
+ static final String[] PROVIDER_NAMES = {"Anthropic (Claude)", "OpenAI (GPT)", "Google (Gemini)"};
+ static final int MODE_ASK = 0, MODE_BLOCK = 1, MODE_ALLOW = 2;
+ static final String[] MODE_NAMES = {"Ask every time", "Block", "Always allow"};
+ static final String[] TOOL_NAMES = {"browser_info", "tabs", "navigate", "back", "forward", "reload", "page_text", "scroll", "click", "type"};
+ private static final String GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
  private static final String ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
  private static final String OPENAI_URL = "https://api.openai.com/v1/chat/completions";
  private static final String KEY_ALIAS = "orion_ai_key_v1";
@@ -60,7 +66,8 @@ final class OrionAssistant {
 
  OrionAssistant(Host host) { this.host = host; }
 
- static String defaultModel(String provider) { return ANTHROPIC.equals(provider) ? "claude-sonnet-5-5" : "gpt-5"; }
+ static String defaultModel(String provider) { return ANTHROPIC.equals(provider) ? "claude-sonnet-5-5" : GEMINI.equals(provider) ? "gemini-2.5-flash" : "gpt-5"; }
+ static String providerName(String provider) { return PROVIDER_NAMES[Math.max(0, Arrays.asList(PROVIDER_IDS).indexOf(provider))]; }
  boolean running() { return running; }
  String status() { return status; }
  synchronized String transcript() { return transcript.toString(); }
@@ -98,6 +105,7 @@ final class OrionAssistant {
 
  // ---- agent loop -------------------------------------------------------------------------------------------
  private void loop(String provider, String model, String key, String task) throws Exception {
+  if (GEMINI.equals(provider)) { loopGemini(model, key, task); return; }
   boolean anthropic = ANTHROPIC.equals(provider);
   JSONArray messages = new JSONArray();
   if (!anthropic) messages.put(new JSONObject().put("role", "system").put("content", SYSTEM));
@@ -143,20 +151,80 @@ final class OrionAssistant {
   if (running) say("Assistant", "Stopped after " + MAX_STEPS + " steps. Send another message to continue.");
  }
 
+ private void loopGemini(String model, String key, String task) throws Exception {
+  if (!model.matches("[A-Za-z0-9._-]{1,80}")) throw new java.io.IOException("Invalid model name");
+  String url = GEMINI_BASE + model + ":generateContent";
+  JSONArray contents = new JSONArray();
+  contents.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", task))));
+  for (int step = 0; step < MAX_STEPS && running; step++) {
+   JSONObject body = new JSONObject()
+    .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", SYSTEM))))
+    .put("tools", new JSONArray().put(new JSONObject().put("functionDeclarations", geminiDeclarations())))
+    .put("contents", contents);
+   JSONObject reply = post(url, new String[][]{{"x-goog-api-key", key}}, body);
+   JSONArray candidates = reply.optJSONArray("candidates");
+   if (candidates == null || candidates.length() == 0) throw new java.io.IOException("No response (blocked or empty)");
+   JSONObject content = candidates.getJSONObject(0).optJSONObject("content");
+   if (content == null) throw new java.io.IOException("Empty response");
+   contents.put(content);
+   JSONArray parts = content.optJSONArray("parts");
+   JSONArray results = new JSONArray();
+   if (parts != null) for (int i = 0; i < parts.length() && running; i++) {
+    JSONObject part = parts.getJSONObject(i);
+    if (part.has("text") && !part.optString("text").isEmpty() && !part.optBoolean("thought", false)) say("Assistant", part.optString("text"));
+    JSONObject call = part.optJSONObject("functionCall");
+    if (call != null) {
+     JSONObject args = call.optJSONObject("args");
+     String name = call.optString("name");
+     String out = runTool(name, args == null ? new JSONObject() : args);
+     results.put(new JSONObject().put("functionResponse", new JSONObject().put("name", name).put("response", new JSONObject().put("result", out))));
+    }
+   }
+   if (results.length() == 0) return;
+   contents.put(new JSONObject().put("role", "user").put("parts", results));
+  }
+  if (running) say("Assistant", "Stopped after " + MAX_STEPS + " steps. Send another message to continue.");
+ }
+ private static JSONArray geminiDeclarations() throws Exception {
+  JSONArray out = new JSONArray();
+  JSONArray all = tools(true);
+  for (int i = 0; i < all.length(); i++) {
+   JSONObject t = all.getJSONObject(i);
+   JSONObject schema = t.getJSONObject("input_schema");
+   JSONObject decl = new JSONObject().put("name", t.getString("name")).put("description", t.getString("description"));
+   if (schema.getJSONObject("properties").length() > 0) {
+    JSONObject params = new JSONObject().put("type", "object").put("properties", geminiProps(schema.getJSONObject("properties")));
+    params.put("required", schema.getJSONArray("required"));
+    decl.put("parameters", params);
+   }
+   out.put(decl);
+  }
+  return out;
+ }
+ private static JSONObject geminiProps(JSONObject props) throws Exception {
+  JSONObject out = new JSONObject();
+  java.util.Iterator<String> keys = props.keys();
+  while (keys.hasNext()) { String k = keys.next(); out.put(k, new JSONObject().put("type", props.getJSONObject(k).getString("type"))); }
+  return out;
+ }
+
  private String runTool(String name, JSONObject args) throws Exception {
   String bad = validate(name, args);
   if (bad != null) { say("Tool", name + " rejected: " + bad); return "Error: " + bad; }
   final String summary = summary(name, args);
-  say("Tool", name + " · " + summary);
+  final int mode = host.approvalMode(name);
+  if (mode == MODE_BLOCK) { say("Tool", name + " blocked by your setting"); return "Blocked by the user's settings; do not retry this action."; }
+  say("Tool", name + " · " + summary + (mode == MODE_ALLOW ? " (always allowed)" : ""));
   CountDownLatch done = new CountDownLatch(1);
   AtomicReference<String> output = new AtomicReference<>("Denied or browser unavailable");
   ui.post(() -> {
    if (!running || !host.canControl()) { done.countDown(); return; }
-   host.requestApproval(name, summary, approved -> {
+   Approval go = approved -> {
     if (!approved || !running || !host.canControl()) { done.countDown(); return; }
     try { host.perform(name, args, text -> { output.set(text); done.countDown(); }); }
     catch (Exception e) { output.set("Action failed"); done.countDown(); }
-   });
+   };
+   if (mode == MODE_ALLOW) go.complete(true); else host.requestApproval(name, summary, go);
   });
   if (!done.await(APPROVAL_TIMEOUT_S, TimeUnit.SECONDS)) return "Timed out waiting for approval";
   String text = output.get();
@@ -236,7 +304,7 @@ final class OrionAssistant {
 
  // ---- HTTPS (only the two provider endpoints; no redirects) ---------------------------------------------------
  private static JSONObject post(String url, String[][] headers, JSONObject body) throws Exception {
-  if (!url.equals(ANTHROPIC_URL) && !url.equals(OPENAI_URL)) throw new java.io.IOException("Endpoint not allowed");
+  if (!url.equals(ANTHROPIC_URL) && !url.equals(OPENAI_URL) && !url.startsWith(GEMINI_BASE)) throw new java.io.IOException("Endpoint not allowed");
   HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
   c.setInstanceFollowRedirects(false);
   c.setConnectTimeout(15000);
