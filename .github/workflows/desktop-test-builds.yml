@@ -41,6 +41,8 @@ jobs:
           c https://github.com/zeux/pugixml $T/pugixml
           c https://github.com/getml/reflect-cpp $T/reflectcpp
           (cd $T/reflectcpp && git submodule update --init --depth 1 || true)
+      - name: Patch zlib flags for current zlib config
+        run: sed -i 's/-DZLIB_BUILD_SHARED=0/-DZLIB_BUILD_SHARED=1/' platforms/linux/app/src/core_module/common/CMakeLists.txt
       - name: Configure
         working-directory: platforms/linux
         run: cmake --preset linux-release
