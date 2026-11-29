@@ -359,6 +359,72 @@ public class MainActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("Send data to "+name+"?").setMessage("Your task and any page content you approve will be sent to "+name+" using your API key and your account\'s terms. Orion never sees your key or data.").setNegativeButton("Cancel",null).setPositiveButton("I understand",(d,i)->{prefs.edit().putBoolean("ai_consent_"+p,true).apply();go.run();}).show();
  }
  // Bottom-sheet chat: the page stays visible and touchable above it.
+
+ // Visible provider + model dropdowns in the chat panel.
+ java.util.List<String> aiCachedModels(String p){
+  String c=getPreferences(0).getString("ai_models_"+p,"");
+  java.util.List<String> l=new java.util.ArrayList<>();
+  if(!c.isEmpty())for(String m:c.split("\n"))if(!m.isEmpty())l.add(m);
+  String cur=aiModelFor(p);if(!l.contains(cur))l.add(0,cur);
+  return l;
+ }
+ Spinner aiSpinner(java.util.List<String> items,int sel){
+  Spinner sp=new Spinner(this);
+  ArrayAdapter<String> a=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,items){
+   @Override public View getView(int i,View c,android.view.ViewGroup g){TextView t=(TextView)super.getView(i,c,g);t.setTextColor(0xfff1f5f9);t.setTextSize(14);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);return t;}
+   @Override public View getDropDownView(int i,View c,android.view.ViewGroup g){TextView t=(TextView)super.getDropDownView(i,c,g);t.setTextColor(0xfff1f5f9);t.setBackgroundColor(0xff293344);t.setPadding(dp(12),dp(12),dp(12),dp(12));return t;}
+  };
+  a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+  sp.setAdapter(a);sp.setSelection(Math.max(0,sel));sp.setBackground(round(0xff293344,12));
+  return sp;
+ }
+ View aiPickers(Dialog d){
+  SharedPreferences prefs=getPreferences(0);
+  LinearLayout r=new LinearLayout(this);r.setOrientation(LinearLayout.HORIZONTAL);r.setPadding(0,dp(4),0,dp(4));
+  final String p=prefs.getString("ai_provider",OrionAssistant.ANTHROPIC);
+  java.util.List<String> pn=java.util.Arrays.asList(OrionAssistant.PROVIDER_NAMES);
+  Spinner ps=aiSpinner(pn,java.util.Arrays.asList(OrionAssistant.PROVIDER_IDS).indexOf(p));
+  java.util.List<String> models=aiCachedModels(p);
+  Spinner ms=aiSpinner(models,models.indexOf(aiModelFor(p)));
+  LinearLayout.LayoutParams lp1=new LinearLayout.LayoutParams(0,dp(44),1);lp1.rightMargin=dp(6);
+  r.addView(ps,lp1);r.addView(ms,new LinearLayout.LayoutParams(0,dp(44),1.4f));
+  final boolean[] init={true,true};
+  ps.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+   public void onItemSelected(android.widget.AdapterView<?> a,View v,int i,long id){
+    if(init[0]){init[0]=false;return;}
+    if(assistant!=null&&assistant.running()){Toast.makeText(MainActivity.this,"Stop the current task first",Toast.LENGTH_SHORT).show();return;}
+    prefs.edit().putString("ai_provider",OrionAssistant.PROVIDER_IDS[i]).apply();
+    d.dismiss();updateAiFab();
+    if(!prefs.getBoolean("ai_verified_"+OrionAssistant.PROVIDER_IDS[i],false)){Toast.makeText(MainActivity.this,"Add and verify a key for "+OrionAssistant.PROVIDER_NAMES[i],Toast.LENGTH_LONG).show();aiConnectSettings();}
+    else aiChatPanel();
+   }
+   public void onNothingSelected(android.widget.AdapterView<?> a){}
+  });
+  ms.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+   public void onItemSelected(android.widget.AdapterView<?> a,View v,int i,long id){
+    if(init[1]){init[1]=false;return;}
+    prefs.edit().putString("ai_model_"+p,models.get(i)).apply();
+   }
+   public void onNothingSelected(android.widget.AdapterView<?> a){}
+  });
+  // Refresh the model list from the provider in the background when a key exists.
+  final String key=OrionAssistant.loadKey(prefs,p);
+  if(key!=null)new Thread(()->{
+   try{
+    java.util.List<String> ids=OrionAssistant.listModels(p,key);
+    if(ids.isEmpty())return;
+    prefs.edit().putString("ai_models_"+p,android.text.TextUtils.join("\n",ids)).apply();
+    runOnUiThread(()->{
+     if(isFinishing()||isDestroyed()||!d.isShowing())return;
+     java.util.List<String> nl=aiCachedModels(p);
+     models.clear();models.addAll(nl);
+     ((ArrayAdapter<?>)ms.getAdapter()).notifyDataSetChanged();
+     ms.setSelection(Math.max(0,models.indexOf(aiModelFor(p))));
+    });
+   }catch(Exception e){}
+  },"orion-models-refresh").start();
+  return r;
+ }
  void aiChatPanel(){
   if(assistant==null)assistant=newAssistant();
   if(aiPanel!=null&&aiPanel.isShowing())return;
@@ -370,6 +436,7 @@ public class MainActivity extends Activity {
   Button gear=new Button(this);gear.setAllCaps(false);gear.setText("Settings");gear.setContentDescription("AI settings");gear.setOnClickListener(v->{d.dismiss();aiConnectSettings();});head.addView(gear,new LinearLayout.LayoutParams(-2,dp(44)));
   Button x=new Button(this);x.setAllCaps(false);x.setText("✕");x.setContentDescription("Close AI panel");x.setOnClickListener(v->d.dismiss());head.addView(x,new LinearLayout.LayoutParams(dp(48),dp(44)));
   page.addView(head);
+  page.addView(aiPickers(d));
   ScrollView scroll=new ScrollView(this);
   TextView transcriptView=new TextView(this);transcriptView.setTextSize(15);transcriptView.setTextColor(0xfff1f5f9);transcriptView.setTextIsSelectable(true);transcriptView.setPadding(dp(4),dp(6),dp(4),dp(6));scroll.addView(transcriptView);
   page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
