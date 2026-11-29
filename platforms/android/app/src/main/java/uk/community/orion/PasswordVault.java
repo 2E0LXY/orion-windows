@@ -10,7 +10,6 @@ import org.json.JSONObject;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
-import java.security.SecureRandom;
 import java.util.*;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -112,8 +111,7 @@ final class PasswordVault {
   JSONArray data=new JSONArray();for(Entry e:index.values()){JSONObject obj=new JSONObject();obj.put("url",e.url);obj.put("username",e.username);obj.put("password",e.password);obj.put("name",e.name);data.put(obj);}
   byte[] plaintext=data.toString().getBytes(StandardCharsets.UTF_8);
   if(plaintext.length>MAX_CSV_BYTES*2)throw new IOException("Vault is too large");
-  byte[] iv=new byte[12];new SecureRandom().nextBytes(iv);
-  Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key(),new GCMParameterSpec(128,iv));
+  Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());byte[] iv=cipher.getIV();
   byte[] sealed=cipher.doFinal(plaintext);
   AtomicFile target=file(app);FileOutputStream out=target.startWrite();
   try{out.write(MAGIC);out.write(iv);out.write(sealed);target.finishWrite(out);}catch(Exception e){target.failWrite(out);throw e;}finally{Arrays.fill(plaintext,(byte)0);}

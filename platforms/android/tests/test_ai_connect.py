@@ -40,6 +40,13 @@ class AssistantContracts(unittest.TestCase):
         self.assertIn('setPositiveButton("Allow once"',MAIN)
         self.assertNotIn("evaluateJavascript(",ASSIST)
 
+    def test_keystore_encrypt_uses_generated_iv(self):
+        vault=(JAVA/"PasswordVault.java").read_text(encoding="utf-8")
+        for src in (ASSIST,vault):
+            self.assertNotIn("ENCRYPT_MODE, secret(), new GCMParameterSpec",src)
+            self.assertNotIn("ENCRYPT_MODE,key(),new GCMParameterSpec",src)
+            self.assertIn("getIV()",src)
+
     def test_gemini_provider_uses_header_key_and_fixed_host(self):
         self.assertIn('"https://generativelanguage.googleapis.com/v1beta/models/"',ASSIST)
         self.assertIn('"x-goog-api-key"',ASSIST)

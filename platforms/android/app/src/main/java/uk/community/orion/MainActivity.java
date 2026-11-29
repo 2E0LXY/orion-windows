@@ -205,7 +205,7 @@ public class MainActivity extends Activity {
   settingRow(cfg,"Provider",OrionAssistant.PROVIDER_NAMES[pi],()->new AlertDialog.Builder(this).setTitle("Provider").setSingleChoiceItems(OrionAssistant.PROVIDER_NAMES,pi,(d,i)->{prefs.edit().putString("ai_provider",OrionAssistant.PROVIDER_IDS[i]).apply();d.dismiss();aiBuildConfig(cfg);}).setNegativeButton("Cancel",null).show());
   settingRow(cfg,"Model",aiModelFor(p)+" · tap to change",()->promptText("Model name",aiModelFor(p),false,v->{if(!v.isEmpty())prefs.edit().putString("ai_model_"+p,v).apply();aiBuildConfig(cfg);}));
   final boolean has=OrionAssistant.hasKey(prefs,p);
-  settingRow(cfg,"API key",has?"Saved in Android Keystore · tap to replace":"Not set · tap to add your own key",()->promptText("Paste API key","",true,v->{if(v.isEmpty())return;try{OrionAssistant.saveKey(prefs,p,v);}catch(Exception e){Toast.makeText(this,"Could not store the key securely",Toast.LENGTH_LONG).show();}aiBuildConfig(cfg);}));
+  settingRow(cfg,"API key",has?"Saved in Android Keystore · tap to replace":"Not set · tap to add your own key",()->promptText("Paste API key","",true,v->{if(v.isEmpty())return;try{OrionAssistant.saveKey(prefs,p,v);}catch(Exception e){Toast.makeText(this,"Could not store the key securely: "+e.getClass().getSimpleName(),Toast.LENGTH_LONG).show();}aiBuildConfig(cfg);}));
   if(has)settingRow(cfg,"Remove API key","Delete the stored key from this phone",()->{OrionAssistant.clearKey(prefs,p);aiBuildConfig(cfg);});
   section(cfg,"ACTION PERMISSIONS");
   settingRow(cfg,"All actions","Set every action below at once",()->aiPickMode("All actions",-1,cfg));

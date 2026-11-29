@@ -13,7 +13,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
-import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -348,10 +347,9 @@ final class OrionAssistant {
   return gen.generateKey();
  }
  static void saveKey(SharedPreferences prefs, String provider, String apiKey) throws Exception {
-  byte[] iv = new byte[12];
-  new SecureRandom().nextBytes(iv);
   Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-  cipher.init(Cipher.ENCRYPT_MODE, secret(), new GCMParameterSpec(128, iv));
+  cipher.init(Cipher.ENCRYPT_MODE, secret()); // Keystore requires a random IV it generates itself
+  byte[] iv = cipher.getIV();
   byte[] sealed = cipher.doFinal(apiKey.getBytes(StandardCharsets.UTF_8));
   byte[] blob = new byte[iv.length + sealed.length];
   System.arraycopy(iv, 0, blob, 0, iv.length);
