@@ -55,6 +55,17 @@ class AssistantContracts(unittest.TestCase):
         self.assertIn("Enter a name manually",MAIN)
         self.assertIn("new Thread(()->{",MAIN[MAIN.index("void aiPickModel"):])
 
+    def test_floating_ai_button_only_after_verified_key_and_never_in_incognito(self):
+        fab=(JAVA/"AiFab.java").read_text(encoding="utf-8")
+        self.assertIn('"AI"',fab)
+        body=MAIN[MAIN.index("void updateAiFab()"):MAIN.index("void aiVerifyKey")]
+        self.assertIn('getBoolean("ai_verified_"+p,false)',body)
+        self.assertIn("!geckoIncognito",body)
+        self.assertIn("OrionAssistant.hasKey(prefs,p)",body)
+        self.assertIn("gestureZone=touchWithin(aiFab,",MAIN)
+        self.assertIn("FLAG_NOT_TOUCH_MODAL",MAIN)
+        self.assertIn("listModels(p,key)",MAIN[MAIN.index("void aiVerifyKey"):])
+
     def test_gemini_provider_uses_header_key_and_fixed_host(self):
         self.assertIn('"https://generativelanguage.googleapis.com/v1beta/models/"',ASSIST)
         self.assertIn('"x-goog-api-key"',ASSIST)
