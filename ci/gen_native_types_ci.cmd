@@ -10,7 +10,7 @@ if errorlevel 1 ( echo OrionCodeGen compile failed & exit /b 1 )
 if not exist "%OUT%" ( echo OrionCodeGen.exe was not produced & exit /b 1 )
 mkdir OrionBackend\generated 2>nul
 mkdir Orion\Interop\Generated 2>nul
-"%OUT%" "%CD%\"
+"%OUT%" "%CD%"
 if errorlevel 1 ( echo OrionCodeGen run failed & exit /b 1 )
 if not exist Orion\Interop\Generated\NativeTypes.cs ( echo NativeTypes.cs missing & exit /b 1 )
 dir Orion\Interop\Generated
