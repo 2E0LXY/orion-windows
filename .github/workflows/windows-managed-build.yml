@@ -22,20 +22,9 @@ jobs:
       - name: Fetch reflect-cpp
         shell: bash
         run: git clone --depth 1 https://github.com/getml/reflect-cpp "$RUNNER_TEMP/rfl"
-      - name: Build OrionCodeGen
+      - name: Build and run OrionCodeGen (generates NativeTypes.cs)
         shell: cmd
-        run: >
-          cl /nologo /std:c++20 /EHsc /permissive- /Zc:__cplusplus
-          /I"%RUNNER_TEMP%\rfl\include" /I"%RUNNER_TEMP%\rfl\include\rfl\thirdparty"
-          /I"%CORE%" /I"%CORE%\core" /I"%CORE%\common" /I"%CORE%\common\include" /IOrionBackend
-          OrionCodeGen\gen_native_types.cpp /Fe:"%RUNNER_TEMP%\OrionCodeGen.exe"
-      - name: Generate native interop files
-        shell: cmd
-        run: |
-          mkdir OrionBackend\generated 2>nul
-          mkdir Orion\Interop\Generated 2>nul
-          "%RUNNER_TEMP%\OrionCodeGen.exe" "%CD%\"
-          dir Orion\Interop\Generated
+        run: ci\gen_native_types_ci.cmd
       - name: Managed unit tests
         run: dotnet test UnitTest -c Release -p:Platform=x64 --nologo -v minimal
       - name: Compile managed Windows app (includes the OrionX AI assistant)
