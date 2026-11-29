@@ -464,7 +464,10 @@ public class MainActivity extends Activity {
   aiRefresh.run();
   send.setOnClickListener(v->{if(assistant.running()){assistant.stop();updateAiBanner();}});
   d.setOnDismissListener(x2->{aiRefresh=null;aiAddr=false;address.setHint(aiSavedHint);address.setText(aiSavedAddr);updateAiFab();});
-  aiSavedAddr=address.getText().toString();aiSavedHint=String.valueOf(address.getHint());aiAddr=true;
+  String typedNow=address.getText().toString().trim();
+  String shownUrl=geckoActive?geckoAddress:String.valueOf(current().getUrl());
+  final String pendingAsk=(!typedNow.isEmpty()&&(address.hasFocus()||!typedNow.equals(shownUrl)))?typedNow:null;
+  aiSavedAddr=pendingAsk!=null?shownUrl:address.getText().toString();aiSavedHint=String.valueOf(address.getHint());aiAddr=true;
   address.setHint("Ask Orion AI… (Enter to send)");address.setText("");
   d.setContentView(page);
   Window w=d.getWindow();
@@ -484,6 +487,7 @@ public class MainActivity extends Activity {
   wl.y=barAtBottom?Math.max(0,al[1]-ph):al[1]+ab.getHeight();
   w.setAttributes(wl);
   address.requestFocus();
+  if(pendingAsk!=null)address.post(()->aiSubmit(pendingAsk,null));
   w.setGravity(Gravity.BOTTOM);
   updateAiFab();
  }
