@@ -44,7 +44,9 @@ jobs:
           (Get-Content triplets/x64-windows.cmake) | Where-Object { $_ -notmatch 'VCPKG_PLATFORM_TOOLSET_VERSION' } | Set-Content triplets/x64-windows.cmake
           Get-Content vcpkg.json
           Write-Host "VCToolsVersion=$env:VCToolsVersion"
-          Set-Content -NoNewline MSVC_VERSION $env:VCToolsVersion
+          Set-Content -NoNewline -Path MSVC_VERSION -Value $env:VCToolsVersion
+          (Get-Content Directory.Build.props) | Where-Object { $_ -notmatch '<VCToolsVersion>' } | Set-Content Directory.Build.props
+          Write-Host "MSVC_VERSION file: $(Get-Content MSVC_VERSION)"
       - name: vcpkg install (native dependencies)
         shell: cmd
         run: external\vcpkg\vcpkg.exe install --triplet x64-windows --x-install-root=vcpkg_installed --overlay-ports=ports --overlay-triplets=triplets
