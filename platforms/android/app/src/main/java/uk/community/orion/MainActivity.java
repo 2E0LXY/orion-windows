@@ -929,17 +929,12 @@ public class MainActivity extends Activity {
   LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setGravity(Gravity.CENTER_HORIZONTAL);
   int top=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?dp(16):dp(30);
   column.setPadding(dp(16),top,dp(16),dp(24));
-  android.widget.ImageView emblem=new android.widget.ImageView(this);emblem.setImageResource(R.drawable.orion_icon);emblem.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);emblem.setContentDescription("Orion logo");
-  LinearLayout.LayoutParams emblemParams=new LinearLayout.LayoutParams(dp(88),dp(88));column.addView(emblem,emblemParams);
-  TextView title=new TextView(this);title.setText("Orion");title.setTextSize(32);title.setTextColor(Theme.text);
-  title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setGravity(Gravity.CENTER);
-  LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(16);column.addView(title,titleParams);
-  TextView subtitle=new TextView(this);subtitle.setText("PRIVATE BROWSER");subtitle.setTextSize(12);subtitle.setLetterSpacing(.24f);
-  subtitle.setTextColor(Theme.sub);subtitle.setGravity(Gravity.CENTER);
-  LinearLayout.LayoutParams subParams=new LinearLayout.LayoutParams(-1,-2);subParams.topMargin=dp(8);column.addView(subtitle,subParams);
+  android.widget.ImageView logo=new android.widget.ImageView(this);logo.setImageResource(R.drawable.orionx_header);logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);logo.setAdjustViewBounds(true);logo.setMaxWidth(dp(520));logo.setContentDescription("OrionX logo");
+  logo.setBackground(round(0xff000416,18));logo.setClipToOutline(true);
+  LinearLayout.LayoutParams logoParams=new LinearLayout.LayoutParams(-1,-2);column.addView(logo,logoParams);
   TextView instruction=new TextView(this);instruction.setText("Search or enter an address below.");
   instruction.setTextSize(16);instruction.setTextColor(Theme.sub);instruction.setGravity(Gravity.CENTER);
-  LinearLayout.LayoutParams instructionParams=new LinearLayout.LayoutParams(-1,-2);instructionParams.topMargin=dp(22);column.addView(instruction,instructionParams);
+  LinearLayout.LayoutParams instructionParams=new LinearLayout.LayoutParams(-1,-2);instructionParams.topMargin=dp(18);column.addView(instruction,instructionParams);
   TextView verLine=new TextView(this);verLine.setText("OrionX "+shortVersion());verLine.setTextSize(12);verLine.setTextColor(0xff7f8ea6);verLine.setGravity(Gravity.CENTER);column.addView(verLine,new LinearLayout.LayoutParams(-1,-2));
   if(geckoIncognito){
    TextView banner=new TextView(this);banner.setText("INCOGNITO · PRIVATE SESSION");
