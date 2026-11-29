@@ -467,7 +467,16 @@ public class MainActivity extends Activity {
   w.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
   d.setCanceledOnTouchOutside(false);
   d.show();
-  w.setLayout(-1,Math.round(getResources().getDisplayMetrics().heightPixels*0.45f));
+  int sh=getResources().getDisplayMetrics().heightPixels;
+  int ph=Math.round(sh*0.42f);
+  View ab=(View)address.getParent();
+  int[] al=new int[2];ab.getLocationOnScreen(al);
+  boolean barAtBottom=al[1]>sh/2;
+  w.setLayout(-1,ph);
+  w.setGravity(Gravity.TOP);
+  WindowManager.LayoutParams wl=w.getAttributes();
+  wl.y=barAtBottom?Math.max(0,al[1]-ph):al[1]+ab.getHeight();
+  w.setAttributes(wl);
   address.requestFocus();
   w.setGravity(Gravity.BOTTOM);
   updateAiFab();
