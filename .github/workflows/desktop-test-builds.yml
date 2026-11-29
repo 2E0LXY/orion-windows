@@ -27,19 +27,23 @@ jobs:
             blueprint-compiler gobject-introspection libgirepository1.0-dev
           pkg-config --modversion gtk4 libadwaita-1 webkitgtk-6.0
       - uses: actions/checkout@v4
-      - name: System dependencies and small sources
+      - name: Fetch third-party sources (WebKit skipped, system WebKitGTK is used)
         run: |
-          apt-get install -y --no-install-recommends zlib1g-dev libuv1-dev libzip-dev libsqlite3-dev libpugixml-dev
-          git clone --depth 1 https://github.com/getml/reflect-cpp /tmp/reflect-cpp
-          cmake -S /tmp/reflect-cpp -B /tmp/reflect-cpp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DREFLECTCPP_BUILD_TESTS=OFF -DREFLECTCPP_USE_BUNDLED_DEPENDENCIES=ON
-          cmake --build /tmp/reflect-cpp/build -j"$(nproc)"
-          cmake --install /tmp/reflect-cpp/build
-          mkdir -p platforms/linux/app/src/core_module/third_party
-          git clone --depth 1 https://github.com/ianlancetaylor/libbacktrace platforms/linux/app/src/core_module/third_party/libbacktrace
-          git clone --depth 1 https://github.com/fanf2/unifdef platforms/linux/app/src/core_module/third_party/unifdef
+          T=platforms/linux/app/src/core_module/third_party
+          mkdir -p $T/sqlite $T/libuv $T/libzip
+          c() { git clone --depth 1 "$1" "$2"; }
+          c https://github.com/ianlancetaylor/libbacktrace $T/libbacktrace
+          c https://github.com/fanf2/unifdef $T/unifdef
+          c https://github.com/sqlite/sqlite $T/sqlite/sqlite
+          c https://github.com/libuv/libuv $T/libuv/libuv
+          c https://github.com/nih-at/libzip $T/libzip/libzip
+          c https://github.com/madler/zlib $T/zlib
+          c https://github.com/zeux/pugixml $T/pugixml
+          c https://github.com/getml/reflect-cpp $T/reflectcpp
+          (cd $T/reflectcpp && git submodule update --init --depth 1 || true)
       - name: Configure
         working-directory: platforms/linux
-        run: cmake --preset linux-release -DORION_USE_SYSTEM_DEPS=ON
+        run: cmake --preset linux-release
       - name: Build
         working-directory: platforms/linux
         run: cmake --build --preset linux-release -j"$(nproc)"
