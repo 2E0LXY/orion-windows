@@ -49,6 +49,51 @@ final class UpdateChecker {
   }
   throw new IOException("Too many redirects");
  }
+
+ // Four parallel ranged connections to the final (already redirect-checked) host; null = not supported, caller falls back to one stream.
+ static File segmented(Context app,String start)throws Exception{
+  HttpURLConnection h=open(start);String fin=h.getURL().toString();h.disconnect();
+  if(!trusted(fin))throw new IOException("Untrusted download address");
+  HttpURLConnection p=(HttpURLConnection)new URL(fin).openConnection();
+  p.setInstanceFollowRedirects(false);p.setConnectTimeout(15000);p.setReadTimeout(30000);
+  p.setRequestProperty("Range","bytes=0-0");p.setRequestProperty("Accept-Encoding","identity");p.setRequestProperty("User-Agent","Orion-Android-updater");
+  final long total;
+  try{
+   if(p.getResponseCode()!=206)return null;
+   String cr=p.getHeaderField("Content-Range");
+   if(cr==null||!cr.matches("bytes 0-0/[0-9]+"))return null;
+   total=Long.parseLong(cr.substring(cr.indexOf('/')+1));
+  }finally{p.disconnect();}
+  if(total<262144||total>268435456L)return null;
+  final File file=File.createTempFile("orion-update-",".part",app.getCacheDir());
+  try(RandomAccessFile r=new RandomAccessFile(file,"rw")){r.setLength(total);}
+  final int N=4;final java.util.concurrent.atomic.AtomicLong got=new java.util.concurrent.atomic.AtomicLong();
+  java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(N);
+  try{
+   java.util.ArrayList<java.util.concurrent.Future<Void>> jobs=new java.util.ArrayList<>();
+   for(int i=0;i<N;i++){
+    final long from=total*i/N,to=total*(i+1)/N-1;
+    jobs.add(pool.submit(()->{
+     HttpURLConnection c=(HttpURLConnection)new URL(fin).openConnection();
+     c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(30000);
+     c.setRequestProperty("Range","bytes="+from+"-"+to);c.setRequestProperty("Accept-Encoding","identity");c.setRequestProperty("User-Agent","Orion-Android-updater");
+     try{
+      if(c.getResponseCode()!=206)throw new IOException("Range refused");
+      try(InputStream in=c.getInputStream();RandomAccessFile r=new RandomAccessFile(file,"rw")){
+       r.seek(from);long left=to-from+1;byte[] buf=new byte[65536];
+       while(left>0){int n=in.read(buf,0,(int)Math.min(left,buf.length));if(n<0)throw new IOException("Short range");r.write(buf,0,n);left-=n;
+        long g=got.addAndGet(n);status("Downloading update (4 connections) · "+(int)(g*100/total)+"%",false);}
+      }
+     }finally{c.disconnect();}
+     return null;
+    }));
+   }
+   for(java.util.concurrent.Future<Void> j:jobs)j.get();
+   if(got.get()!=total)throw new IOException("Incomplete download");
+   return file;
+  }catch(Exception e){file.delete();throw e;}
+  finally{pool.shutdownNow();}
+ }
  static String readText(String url,int limit)throws IOException{
   HttpURLConnection c=open(url);
   try(InputStream in=c.getInputStream()){
@@ -95,16 +140,28 @@ final class UpdateChecker {
     params.setAppPackageName(app.getPackageName());
     int id=installer.createSession(params);session=installer.openSession(id);
     MessageDigest digest=MessageDigest.getInstance("SHA-256");
-    HttpURLConnection c=open(info.apkUrl);long total=c.getContentLengthLong(),done=0;int lastPercent=-1;
-    try(InputStream in=c.getInputStream();OutputStream out=session.openWrite("orion-update.apk",0,-1)){
-     byte[] buf=new byte[65536];int n;
-     while((n=in.read(buf))!=-1){
-      out.write(buf,0,n);digest.update(buf,0,n);done+=n;
-      int percent=total>0?(int)Math.min(100,done*100/total):-1;
-      if(percent!=lastPercent){lastPercent=percent;status("Downloading update"+(percent>=0?" · "+percent+"%":""),false);}
-     }
-     session.fsync(out);
-    }finally{c.disconnect();}
+    File part=null;
+    try{part=segmented(app,info.apkUrl);}catch(Exception ex){part=null;}
+    if(part!=null){
+     try(InputStream in=new FileInputStream(part);OutputStream out=session.openWrite("orion-update.apk",0,-1)){
+      byte[] buf=new byte[65536];int n;
+      while((n=in.read(buf))!=-1){out.write(buf,0,n);digest.update(buf,0,n);}
+      session.fsync(out);
+     }finally{part.delete();}
+    }else{
+     status("Downloading update (single connection)",false);
+         HttpURLConnection c=open(info.apkUrl);long total=c.getContentLengthLong(),done=0;int lastPercent=-1;
+         try(InputStream in=c.getInputStream();OutputStream out=session.openWrite("orion-update.apk",0,-1)){
+          byte[] buf=new byte[65536];int n;
+          while((n=in.read(buf))!=-1){
+           out.write(buf,0,n);digest.update(buf,0,n);done+=n;
+           int percent=total>0?(int)Math.min(100,done*100/total):-1;
+           if(percent!=lastPercent){lastPercent=percent;status("Downloading update"+(percent>=0?" · "+percent+"%":""),false);}
+          }
+          session.fsync(out);
+         }finally{c.disconnect();}
+     
+    }
     if(!hex(digest.digest()).equals(expected))throw new IOException("Checksum mismatch, download discarded");
     Intent callback=new Intent(app,UpdateReceiver.class);callback.setPackage(app.getPackageName());
     int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
