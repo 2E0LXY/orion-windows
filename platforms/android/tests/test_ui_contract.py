@@ -199,7 +199,7 @@ class OrionUiContract(unittest.TestCase):
         self.assertIn('button.setContentDescription(labels[i]+(unavailable?", unavailable":""))', menu)
         settings = method("void settings()", "void startDnsVpn()")
         self.assertIn('disabledSettingRow(panel,"Sync"', settings)
-        self.assertIn('disabledSettingRow(panel,"Password autofill"', settings)
+        self.assertIn('toggle(panel,"Offer to fill saved logins', settings)
         self.assertIn('disabledSettingRow(panel,"Extensions"', settings)
         self.assertIn('disabledSettingRow(panel,"Orion Connect"', settings)
         self.assertIn('if(geckoIncognito)disabledSettingRow(panel,"Import browser data"', settings)

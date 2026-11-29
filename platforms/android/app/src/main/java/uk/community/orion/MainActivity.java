@@ -1388,7 +1388,7 @@ public class MainActivity extends Activity {
   }else loadWebUrl(current(),url);
  }
  void newTab(){if(tabs.size()>=20){Toast.makeText(this,"20 tabs open. Close a tab first.",Toast.LENGTH_SHORT).show();return;}WebView w=new WebView(this);WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSafeBrowsingEnabled(true);CookieManager.getInstance().setAcceptThirdPartyCookies(w,false);
- w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString()))return true;if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:0xfff1f5f9);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
+ w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString()))return true;if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:0xfff1f5f9);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
  w.setWebChromeClient(new WebChromeClient(){@Override public void onProgressChanged(WebView v,int p){if(selected>=0&&v==current()){progress.setProgress(p);progress.setVisibility(p<100?View.VISIBLE:View.INVISIBLE);}}@Override public void onPermissionRequest(PermissionRequest r){mediaPermission(w,r);}@Override public void onPermissionRequestCanceled(PermissionRequest r){if(pendingMedia==r)pendingMedia=null;}@Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback cb){locationPermission(w,origin,cb); }});
  w.setDownloadListener((url,ua,disposition,mime,length)->downloadPage(url,disposition,mime));applySettings(w);tabs.add(w);show(tabs.size()-1);home(w);saveSession();}
  PermissionRequest pendingMedia; WebView permissionTab; String[] mediaResources; GeolocationPermissions.Callback pendingLocation; String locationOrigin;
@@ -1553,7 +1553,7 @@ public class MainActivity extends Activity {
  settingRow(panel,"Appearance","Address bar position, night mode, desktop sites",()->appearanceSettings());
  section(panel,"BROWSER DATA");settingRow(panel,"Bookmarks","Saved websites",()->bookmarks());settingRow(panel,"Reading list","Saved pages and read status",()->readingList());settingRow(panel,"Browsing history","Recent visited pages",()->historyLibrary());
   if(geckoIncognito)disabledSettingRow(panel,"Import browser data","Leave Incognito before importing into the normal browser");else settingRow(panel,"Import browser data","Bookmarks, password options and cookie limitations",()->importBrowserData());
- section(panel,"PLANNED FEATURES");disabledSettingRow(panel,"Password autofill","Imported passwords are stored, but are not used to fill websites");disabledSettingRow(panel,"Extensions","Installing and managing GeckoView extensions is not implemented");disabledSettingRow(panel,"Orion Connect","Cross-device push links and encrypted sync are not connected");section(panel,"ABOUT");settingRow(panel,"Orion Private Browser",installedVersion(),()->new AlertDialog.Builder(this).setTitle("About Orion").setMessage("Experimental private browser. Google sign-in, Orion Connect, extensions and password autofill are not implemented. Incognito uses a separate GeckoView private session, but device verification remains outstanding.").setPositiveButton("OK",null).show());
+ section(panel,"AUTOFILL");toggle(panel,"Offer to fill saved logins (WebView tabs; fills only when you tap)","autofill_offer",true);section(panel,"PLANNED FEATURES");disabledSettingRow(panel,"Extensions","Installing and managing GeckoView extensions is not implemented");disabledSettingRow(panel,"Orion Connect","Cross-device push links and encrypted sync are not connected");section(panel,"ABOUT");settingRow(panel,"Orion Private Browser",installedVersion(),()->new AlertDialog.Builder(this).setTitle("About Orion").setMessage("Experimental private browser. Google sign-in, Orion Connect, extensions and password autofill are not implemented. Incognito uses a separate GeckoView private session, but device verification remains outstanding.").setPositiveButton("OK",null).show());
  dialog.setContentView(page);dialog.show();dialog.getWindow().setLayout(-1,-1);dialog.getWindow().getDecorView().setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());page.setPadding(i.left,i.top,i.right,i.bottom);}return insets;});dialog.getWindow().getDecorView().requestApplyInsets();}
  void startDnsVpn(){
   if(android.net.VpnService.prepare(this)!=null){Toast.makeText(this,"VPN permission required",Toast.LENGTH_LONG).show();return;}
@@ -1589,6 +1589,58 @@ public class MainActivity extends Activity {
  void permissionChoice(LinearLayout parent,String title,String key){String[] values={"Ask every time","Block","Allow on request"};int choice=Math.max(0,Math.min(2,getPreferences(0).getInt(key,0)));settingRow(parent,title,values[choice],()->new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(values,getPreferences(0).getInt(key,0),(d,i)->{getPreferences(0).edit().putInt(key,i).apply();d.dismiss();Toast.makeText(this,title+": "+values[i],Toast.LENGTH_SHORT).show();}).setNegativeButton("Cancel",null).show());}
  void privacy(){new AlertDialog.Builder(this).setTitle("Privacy protections").setMessage("HTTPS is preferred, but HTTP remains available after a warning. HTTP is unencrypted. WebView blocks third-party cookies; GeckoView uses its own cookie controls. Camera, microphone and location choices apply to secure HTTPS sites in both engines and require Android system permissions. GeckoView notification requests are blocked in this test build. Incognito uses GeckoView private mode with separate temporary site data; normal WebView tabs are unaffected. It does not conceal traffic from websites or networks, and downloads can remain on the device.").setNeutralButton("Site permissions",(d,i)->sitePermissions()).setPositiveButton("OK",null).show();}
 
+
+ TextView fillBar;
+ ArrayList<PasswordVault.Entry> fillMatches=new ArrayList<>();
+ boolean hostMatches(String entryUrl,String host){
+  try{String eh=Uri.parse(entryUrl.contains("://")?entryUrl:"https://"+entryUrl).getHost();if(eh==null||host==null)return false;eh=eh.toLowerCase(Locale.ROOT);host=host.toLowerCase(Locale.ROOT);if(eh.startsWith("www."))eh=eh.substring(4);if(host.startsWith("www."))host=host.substring(4);return eh.equals(host);}catch(Exception e){return false;}
+ }
+ void hideFillBar(){if(fillBar!=null)fillBar.setVisibility(View.GONE);}
+ void autofillCheck(WebView v,String u){
+  hideFillBar();
+  if(u==null||geckoActive||v!=current()||!getPreferences(0).getBoolean("autofill_offer",true))return;
+  if(!u.startsWith("https://"))return;
+  final String host=Uri.parse(u).getHost();if(host==null)return;
+  new Thread(()->{
+   ArrayList<PasswordVault.Entry> hits=new ArrayList<>();
+   try{for(PasswordVault.Entry e:PasswordVault.load(getApplicationContext()))if(hostMatches(e.url,host)&&e.password!=null&&!e.password.isEmpty())hits.add(e);}catch(Exception ignored){}
+   if(hits.isEmpty())return;
+   runOnUiThread(()->{
+    if(isFinishing()||isDestroyed()||v!=current()||!u.equals(v.getUrl()))return;
+    v.evaluateJavascript("(function(){return !!document.querySelector('input[type=password]');})()",r->{
+     if(!"true".equals(r)||isFinishing()||isDestroyed())return;
+     fillMatches=hits;
+     if(fillBar==null){
+      fillBar=new TextView(this);fillBar.setTextSize(14);fillBar.setTextColor(0xff0b1220);fillBar.setBackgroundColor(0xffb9e4c9);fillBar.setGravity(Gravity.CENTER);fillBar.setMinHeight(dp(44));fillBar.setPadding(dp(12),dp(6),dp(12),dp(6));
+      fillBar.setOnClickListener(x->fillLogin());
+      root.addView(fillBar,root.indexOfChild(updateBanner)+1,new LinearLayout.LayoutParams(-1,-2));
+     }
+     fillBar.setText("Fill saved login for "+host+(hits.size()>1?" ("+hits.size()+" accounts)":"")+" · tap");
+     fillBar.setVisibility(View.VISIBLE);
+    });
+   });
+  },"orion-autofill-check").start();
+ }
+ void fillLogin(){
+  if(fillMatches.isEmpty()||geckoActive)return;
+  final WebView v=current();final String url=v.getUrl();
+  if(url==null||!url.startsWith("https://")){hideFillBar();return;}
+  final String host=Uri.parse(url).getHost();
+  ArrayList<PasswordVault.Entry> ok=new ArrayList<>();for(PasswordVault.Entry e:fillMatches)if(hostMatches(e.url,host))ok.add(e);
+  if(ok.isEmpty()){hideFillBar();return;}
+  Runnable[] pick=new Runnable[1];
+  java.util.function.Consumer<PasswordVault.Entry> doFill=e->{
+   String js="(function(u,p){function set(el,val){var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(el,val);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}"
+    +"var pw=document.querySelector('input[type=password]');if(!pw)return 'nofield';var scope=pw.form||document;var inputs=Array.prototype.slice.call(scope.querySelectorAll('input'));var i=inputs.indexOf(pw);var user=null;"
+    +"for(var k=i-1;k>=0;k--){var t=(inputs[k].type||'text').toLowerCase();if(t==='text'||t==='email'||t==='tel'){user=inputs[k];break;}}"
+    +"if(user&&u)set(user,u);set(pw,p);return 'ok';})("+org.json.JSONObject.quote(e.username==null?"":e.username)+","+org.json.JSONObject.quote(e.password)+")";
+   if(v!=current()||!url.equals(v.getUrl())){Toast.makeText(this,"Page changed; not filled",Toast.LENGTH_SHORT).show();return;}
+   v.evaluateJavascript(js,r->{Toast.makeText(this,"ok".equals(String.valueOf(r).replace("\"",""))?"Filled · review and sign in yourself":"No login field found",Toast.LENGTH_SHORT).show();hideFillBar();});
+  };
+  if(ok.size()==1){doFill.accept(ok.get(0));return;}
+  String[] names=new String[ok.size()];for(int i=0;i<ok.size();i++)names[i]=ok.get(i).username==null||ok.get(i).username.isEmpty()?"(no username)":ok.get(i).username;
+  new AlertDialog.Builder(this).setTitle("Fill which login?").setItems(names,(d,i)->doFill.accept(ok.get(i))).setNegativeButton("Cancel",null).show();
+ }
  boolean needUnlock=false;
  String rewriteUrl(String url){
   SharedPreferences p=getPreferences(0);String r=url;
