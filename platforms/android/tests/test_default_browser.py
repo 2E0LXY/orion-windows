@@ -26,13 +26,12 @@ class DefaultBrowserContracts(unittest.TestCase):
         self.assertIn('ACTION_MANAGE_DEFAULT_APPS_SETTINGS', SOURCE)
         self.assertIn('settingRow(panel,"Default browser"', SOURCE)
 
-    def test_ai_control_is_opt_in_with_explicit_capabilities(self):
-        self.assertIn('settingRow(panel,"Orion AI Connect"',SOURCE)
+    def test_ai_assistant_is_opt_in_with_own_key_and_approval(self):
+        self.assertIn('settingRow(panel,"Orion AI assistant"',SOURCE)
         self.assertIn('void aiConnectSettings()',SOURCE)
-        self.assertIn('if(geckoIncognito){Toast.makeText(this,"Close Incognito before sharing"',SOURCE)
-        self.assertIn('settingRow(items,"Read webpage text (WebView)"',SOURCE)
-        self.assertIn('settingRow(items,"Scroll, click and type (WebView)"',SOURCE)
-        self.assertIn('disabledSettingRow(items,"Screenshots and downloads"',SOURCE)
+        self.assertIn('Close Incognito before using the assistant',SOURCE)
+        self.assertIn('settingRow(cfg,"API key"',SOURCE)
+        self.assertIn('Add your API key first',SOURCE)
 
 if __name__ == "__main__":
     unittest.main()

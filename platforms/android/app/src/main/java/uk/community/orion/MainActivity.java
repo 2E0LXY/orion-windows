@@ -37,11 +37,11 @@ public class MainActivity extends Activity {
  button("go","Open address",()->submit(),false);
  navigation=new LinearLayout(this);navigation.setGravity(Gravity.CENTER_VERTICAL);root.addView(navigation,new LinearLayout.LayoutParams(-1,dp(56)));bar=navigation;
  aiBanner=new TextView(this);
- aiBanner.setText("AI SHARING ACTIVE · TAP TO DISCONNECT");
+ aiBanner.setText("AI ASSISTANT WORKING · TAP TO OPEN OR STOP");
  aiBanner.setTextSize(14);aiBanner.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
  aiBanner.setTextColor(0xffffffff);aiBanner.setGravity(Gravity.CENTER);
  aiBanner.setBackground(round(0xff22537c,8));aiBanner.setMinHeight(dp(48));
- aiBanner.setContentDescription("AI sharing is active. Tap to disconnect or manage permissions");
+ aiBanner.setContentDescription("AI assistant is working. Tap to open or stop it");
  aiBanner.setOnClickListener(v->aiConnectSettings());
  aiBanner.setVisibility(View.GONE);root.addView(aiBanner,new LinearLayout.LayoutParams(-1,dp(48)));
  back=button("back","Back",()->{if(geckoActive)geckoGoBack();else if(current().canGoBack())current().goBack();},true);
@@ -87,12 +87,14 @@ public class MainActivity extends Activity {
    Toast.makeText(this,"Open Android Settings to choose your default browser",Toast.LENGTH_LONG).show();
   }
  }
- OrionAiBridge aiBridge;
+ OrionAssistant assistant;
+ Runnable aiRefresh;
  void updateAiBanner(){
   if(aiBanner==null)return;
-  boolean active=aiBridge!=null&&aiBridge.running();
+  boolean active=assistant!=null&&assistant.running();
   aiBanner.setVisibility(active?View.VISIBLE:View.GONE);
-  if(active)aiBanner.setText("AI SHARING ACTIVE · TAP TO DISCONNECT");
+  if(active)aiBanner.setText("AI ASSISTANT WORKING · TAP TO OPEN OR STOP");
+ if(aiRefresh!=null)aiRefresh.run();
  }
  boolean aiInForeground=false;
  @Override protected void onStart(){super.onStart();aiInForeground=true;}
@@ -108,7 +110,7 @@ public class MainActivity extends Activity {
  boolean aiWebPageReady(){
   return aiCanControl()&&!geckoActive&&selected>=0&&homeOverlay==null&&allowed(current().getUrl());
  }
- void aiDecodeJs(String encoded,OrionAiBridge.Result reply){
+ void aiDecodeJs(String encoded,OrionAssistant.Result reply){
   if(!aiCanControl()||geckoIncognito){reply.complete("Page no longer shareable");return;}
   try{
    org.json.JSONArray result=new org.json.JSONArray("["+encoded+"]");
@@ -116,14 +118,17 @@ public class MainActivity extends Activity {
    reply.complete(content.length()>12000?content.substring(0,12000):content);
   }catch(Exception e){reply.complete("Unable to read webpage result");}
  }
- void aiConnectSettings(){
-  if(aiBridge==null)aiBridge=new OrionAiBridge(this,new OrionAiBridge.Host(){
+ void promptText(String title,String initial,boolean secret,java.util.function.Consumer<String> done){
+  EditText in=new EditText(this);in.setSingleLine(true);in.setText(initial);
+  in.setInputType(secret?(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD):android.text.InputType.TYPE_CLASS_TEXT);
+  new AlertDialog.Builder(this).setTitle(title).setView(in).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,i)->done.accept(in.getText().toString().trim())).show();
+ }
+ String aiModelFor(String p){return getPreferences(0).getString("ai_model_"+p,OrionAssistant.defaultModel(p));}
+ OrionAssistant newAssistant(){
+  return new OrionAssistant(new OrionAssistant.Host(){
    @Override public boolean canControl(){return aiCanControl();}
    @Override public void onStatusChanged(){updateAiBanner();}
-   @Override public String describePage(){return aiPageInfo();}
-   @Override public String currentUrl(){return geckoActive?geckoAddress:selected>=0?current().getUrl():"";}
-   @Override public void openUrl(String url){if(!geckoIncognito&&aiCanControl())navigate(url);}
-   @Override public void perform(String tool,org.json.JSONObject args,OrionAiBridge.Result reply){
+   @Override public void perform(String tool,org.json.JSONObject args,OrionAssistant.Result reply){
     if(!aiCanControl()){reply.complete("Orion is not in a shareable state");return;}
     switch(tool){
      case "browser_info":reply.complete(aiPageInfo());return;
@@ -179,7 +184,7 @@ public class MainActivity extends Activity {
      default:reply.complete("Tool unavailable");
     }
    }
-   @Override public void requestApproval(String tool,String detail,OrionAiBridge.Approval cb){
+   @Override public void requestApproval(String tool,String detail,OrionAssistant.Approval cb){
     if(!aiCanControl()){cb.complete(false);return;}
     new AlertDialog.Builder(MainActivity.this)
      .setTitle("AI request: "+tool)
@@ -189,35 +194,60 @@ public class MainActivity extends Activity {
      .setOnCancelListener(d->cb.complete(false)).show();
    }
   });
+ }
+ void aiBuildConfig(LinearLayout cfg){
+  cfg.removeAllViews();
+  SharedPreferences prefs=getPreferences(0);
+  final String p=prefs.getString("ai_provider",OrionAssistant.ANTHROPIC);
+  final boolean claude=OrionAssistant.ANTHROPIC.equals(p);
+  section(cfg,"ASSISTANT");
+  settingRow(cfg,"Provider",OrionAssistant.PROVIDER_NAMES[claude?0:1],()->new AlertDialog.Builder(this).setTitle("Provider").setSingleChoiceItems(OrionAssistant.PROVIDER_NAMES,claude?0:1,(d,i)->{prefs.edit().putString("ai_provider",i==0?OrionAssistant.ANTHROPIC:OrionAssistant.OPENAI).apply();d.dismiss();aiBuildConfig(cfg);}).setNegativeButton("Cancel",null).show());
+  settingRow(cfg,"Model",aiModelFor(p)+" · tap to change",()->promptText("Model name",aiModelFor(p),false,v->{if(!v.isEmpty())prefs.edit().putString("ai_model_"+p,v).apply();aiBuildConfig(cfg);}));
+  final boolean has=OrionAssistant.hasKey(prefs,p);
+  settingRow(cfg,"API key",has?"Saved in Android Keystore · tap to replace":"Not set · tap to add your own key",()->promptText("Paste API key","",true,v->{if(v.isEmpty())return;try{OrionAssistant.saveKey(prefs,p,v);}catch(Exception e){Toast.makeText(this,"Could not store the key securely",Toast.LENGTH_LONG).show();}aiBuildConfig(cfg);}));
+  if(has)settingRow(cfg,"Remove API key","Delete the stored key from this phone",()->{OrionAssistant.clearKey(prefs,p);aiBuildConfig(cfg);});
+ }
+ void aiConnectSettings(){
+  if(assistant==null)assistant=newAssistant();
+  SharedPreferences prefs=getPreferences(0);
   Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);
   LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(16),dp(20),dp(16),dp(20));page.setBackgroundColor(0xff171d28);
-  Button close=new Button(this);close.setAllCaps(false);close.setText("‹  Orion AI Connect");close.setContentDescription("Close Orion AI Connect");close.setOnClickListener(v->dialog.dismiss());page.addView(close,new LinearLayout.LayoutParams(-1,dp(56)));
+  Button close=new Button(this);close.setAllCaps(false);close.setText("‹  Orion AI assistant");close.setContentDescription("Close Orion AI assistant");close.setOnClickListener(v->dialog.dismiss());page.addView(close,new LinearLayout.LayoutParams(-1,dp(56)));
   ScrollView scroll=new ScrollView(this);LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);scroll.addView(items);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  section(items,"LOCAL CONNECTION");
-  settingRow(items,"Status",aiBridge.status(),()->{dialog.dismiss();aiConnectSettings();});
-  if(!aiBridge.running()){
-   settingRow(items,"Start AI sharing","Local device only · expires after 15 minutes · confirm every action",()->{
-    if(geckoIncognito){Toast.makeText(this,"Close Incognito before sharing",Toast.LENGTH_LONG).show();return;}
-    aiBridge.start();updateAiBanner();dialog.dismiss();aiConnectSettings();
-   });
-  }else{
-   settingRow(items,"Stop and disconnect","Revoke the active token immediately",()->{aiBridge.stop();updateAiBanner();dialog.dismiss();aiConnectSettings();});
-   section(items,"PAIRING");
-   settingRow(items,"Connection address","http://127.0.0.1:"+aiBridge.port()+"/mcp",()->{});
-   settingRow(items,"Copy session token","Secret: share only with a trusted local MCP client",()->{
-    android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-    if(clipboard!=null&&aiBridge.token()!=null){clipboard.setPrimaryClip(ClipData.newPlainText("Orion AI session token",aiBridge.token()));Toast.makeText(this,"Temporary token copied; clipboard access is sensitive",Toast.LENGTH_LONG).show();}
-   });
-  }
-  section(items,"PERMISSIONS");
-  settingRow(items,"Read title, URL and normal tabs","Ask on every read request",()->{});
-  settingRow(items,"Read webpage text (WebView)","Ask once per request · may expose personal information",()->{});
-  settingRow(items,"Navigate, back, forward and reload","Ask on each request · HTTPS links only",()->{});
-  settingRow(items,"Scroll, click and type (WebView)","Ask on each request · blocks form submission and sensitive fields",()->{});
-  disabledSettingRow(items,"Screenshots and downloads","Not enabled while capture and file policies are being verified");
-  section(items,"BOUNDARIES");
-  TextView guidance=new TextView(this);guidance.setText("The listener accepts only this device's loopback connections. A desktop AI cannot reach it directly; use a trusted local bridge or connector. ChatGPT, Claude and Gemini require their own MCP/client connection. Incognito, passwords and cookies are excluded. Close this panel using the top control; sharing continues until disconnect or expiry.");
+  LinearLayout cfg=new LinearLayout(this);cfg.setOrientation(LinearLayout.VERTICAL);items.addView(cfg);aiBuildConfig(cfg);
+  section(items,"TASK");
+  EditText taskInput=new EditText(this);taskInput.setHint("What should the assistant do in the browser?");taskInput.setTextColor(0xfff1f5f9);taskInput.setHintTextColor(0xffb9c6da);taskInput.setMinLines(2);taskInput.setGravity(Gravity.TOP);taskInput.setBackground(round(0xff293344,12));taskInput.setPadding(dp(14),dp(10),dp(14),dp(10));
+  LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.setMargins(dp(8),dp(8),dp(8),dp(8));items.addView(taskInput,tp);
+  LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);
+  Button send=new Button(this);send.setAllCaps(false);send.setText("Send");buttons.addView(send,new LinearLayout.LayoutParams(0,dp(52),1));
+  Button stop=new Button(this);stop.setAllCaps(false);stop.setText("Stop");stop.setOnClickListener(v->{assistant.stop();updateAiBanner();});buttons.addView(stop,new LinearLayout.LayoutParams(0,dp(52),1));
+  Button wipe=new Button(this);wipe.setAllCaps(false);wipe.setText("Clear");wipe.setOnClickListener(v->assistant.clear());buttons.addView(wipe,new LinearLayout.LayoutParams(0,dp(52),1));
+  items.addView(buttons);
+  TextView statusView=new TextView(this);statusView.setTextSize(14);statusView.setTextColor(0xffb9c6da);statusView.setPadding(dp(16),dp(10),dp(16),dp(4));items.addView(statusView);
+  TextView transcriptView=new TextView(this);transcriptView.setTextSize(15);transcriptView.setTextColor(0xfff1f5f9);transcriptView.setTextIsSelectable(true);transcriptView.setPadding(dp(16),dp(4),dp(16),dp(12));items.addView(transcriptView);
+  section(items,"PRIVACY");
+  TextView guidance=new TextView(this);guidance.setText("The assistant runs on this phone and talks directly to the provider you choose, using your own API key. Nothing goes through an Orion server and there is no network listener. Your task, and any page text, tab titles or URLs you approve, are sent to that provider under your account. Every browser action asks for your approval. Incognito, passwords and cookies are never shared. Text and clicks work in WebView tabs only.");
   guidance.setTextSize(15);guidance.setTextColor(0xfff1f5f9);guidance.setPadding(dp(16),dp(12),dp(16),dp(16));items.addView(guidance);
+  aiRefresh=()->{
+   String t=assistant.transcript();
+   transcriptView.setText(t.isEmpty()?"No messages yet.":t);
+   statusView.setText("Status: "+assistant.status());
+   scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+  };
+  aiRefresh.run();
+  send.setOnClickListener(v->{
+   String task=taskInput.getText().toString().trim();
+   String p=prefs.getString("ai_provider",OrionAssistant.ANTHROPIC);
+   String name=OrionAssistant.ANTHROPIC.equals(p)?"Anthropic":"OpenAI";
+   if(geckoIncognito){Toast.makeText(this,"Close Incognito before using the assistant",Toast.LENGTH_LONG).show();return;}
+   String key=OrionAssistant.loadKey(prefs,p);
+   if(key==null){Toast.makeText(this,"Add your API key first",Toast.LENGTH_LONG).show();return;}
+   if(task.isEmpty()||assistant.running())return;
+   Runnable go=()->{taskInput.setText("");assistant.start(p,aiModelFor(p),key,task);updateAiBanner();};
+   if(prefs.getBoolean("ai_consent_"+p,false)){go.run();return;}
+   new AlertDialog.Builder(this).setTitle("Send data to "+name+"?").setMessage("Your task and any page content you approve will be sent to "+name+" using your API key and your account's terms. Orion never sees your key or data.").setNegativeButton("Cancel",null).setPositiveButton("I understand",(d,i)->{prefs.edit().putBoolean("ai_consent_"+p,true).apply();go.run();}).show();
+  });
+  dialog.setOnDismissListener(d->aiRefresh=null);
   dialog.setContentView(page);dialog.show();dialog.getWindow().setLayout(-1,-1);
  }
  String installedVersion(){try{android.content.pm.PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),0);return "Version "+p.versionName+" · Build "+(Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode);}catch(Exception e){return "Version unavailable";}}
@@ -297,7 +327,7 @@ public class MainActivity extends Activity {
 
  void openGecko(){openGecko(false);}
  void openIncognito(){
-  if(aiBridge!=null)aiBridge.stop();updateAiBanner();
+  if(assistant!=null)assistant.stop();updateAiBanner();
   if(geckoActive){closeGecko();}
   openGecko(true);
  }
@@ -850,8 +880,8 @@ public class MainActivity extends Activity {
   settingRow(panel,"Camera, microphone and location","Ask each time, Block or Allow on request",()->{dialog.dismiss();sitePermissions();});
   section(panel,"ENCRYPTED DNS AND NETWORK");
   settingRow(panel,"DNS and Secure DNS","Provider, IPv4/IPv6 diagnostics and local VPN",()->{dialog.dismiss();dnsSettings();});
-  section(panel,"AI SHARING");
-  settingRow(panel,"Orion AI Connect",aiBridge!=null&&aiBridge.running()?"Active · tap to disconnect":"Off · local MCP with per-request approval",()->{dialog.dismiss();aiConnectSettings();});
+  section(panel,"AI ASSISTANT");
+  settingRow(panel,"Orion AI assistant",assistant!=null&&assistant.running()?"Working · tap to open":"Off · built-in assistant using your own API key",()->{dialog.dismiss();aiConnectSettings();});
   settingRow(panel,"Share current page with an AI app","Android share sheet · title and URL only · never Incognito",()->{dialog.dismiss();shareCurrentPageToAi();});
   section(panel,"BROWSING DATA");
   settingRow(panel,"Clear normal browsing data","WebView cookies, site data and history; Orion recent URL history",()->{dialog.dismiss();clearBrowsingData();});
@@ -1239,7 +1269,7 @@ public class MainActivity extends Activity {
  section(panel,"GENERAL");settingRow(panel,"On startup",new String[]{"Continue where I left off","Open homepage","Open a new tab"}[Math.max(0,Math.min(2,getPreferences(0).getInt("startup_mode",0)))],()->new AlertDialog.Builder(this).setTitle("On startup").setSingleChoiceItems(new String[]{"Continue where I left off","Open homepage","Open a new tab"},getPreferences(0).getInt("startup_mode",0),(d,i)->{getPreferences(0).edit().putInt("startup_mode",i).apply();d.dismiss();dialog.dismiss();settings();}).setNegativeButton("Cancel",null).show());settingRow(panel,"Search engine",engines[Math.max(0,Math.min(engines.length-1,getPreferences(0).getInt("engine",0)))],()->new AlertDialog.Builder(this).setTitle("Search engine").setSingleChoiceItems(engines,getPreferences(0).getInt("engine",0),(d,i)->{getPreferences(0).edit().putInt("engine",i).apply();d.dismiss();dialog.dismiss();settings();}).setNegativeButton("Cancel",null).show());
  toggle(panel,"Check for Orion updates automatically","update_check",true);settingRow(panel,"Check for updates now","Contacts api.github.com for the latest Orion test build",()->checkForUpdates(true));
  settingRow(panel,"Default browser",isDefaultBrowser()?"Orion is the default":"Choose Orion in Android's browser selector",()->requestDefaultBrowser());
- section(panel,"AI CONTROL");settingRow(panel,"Orion AI Connect",aiBridge!=null&&aiBridge.running()?"Active local session · disconnect or inspect permissions":"Off · enable local MCP and approve each action",()->{dialog.dismiss();aiConnectSettings();});
+ section(panel,"AI ASSISTANT");settingRow(panel,"Orion AI assistant",assistant!=null&&assistant.running()?"Working · tap to open":"Off · built-in assistant using your own API key",()->{dialog.dismiss();aiConnectSettings();});
   section(panel,"DISPLAY");settingRow(panel,"Homepage weather","ECMWF IFS forecast · location, visibility and saved area",()->HomeWeather.settings(this));settingRow(panel,"Toolbar shortcut","Choose Home, Bookmark or Reload",()->new AlertDialog.Builder(this).setTitle("Toolbar shortcut").setSingleChoiceItems(new String[]{"Home","Bookmark","Reload"},getPreferences(0).getInt("shortcut",0),(d,i)->{getPreferences(0).edit().putInt("shortcut",i).apply();updateToolbar();d.dismiss();}).setNegativeButton("Cancel",null).show());toggle(panel,"Swipe across address bar to switch tabs","tab_swipe",true);toggle(panel,"Dark web pages (WebView · experimental)","darkpages",false);settingRow(panel,"Text size",getPreferences(0).getInt("zoom",100)+"%",()->{String[] labels={"75%","100%","125%","150%","200%"};int[] sizes={75,100,125,150,200};new AlertDialog.Builder(this).setTitle("Text size").setItems(labels,(d,i)->{getPreferences(0).edit().putInt("zoom",sizes[i]).apply();applyAll();dialog.dismiss();settings();}).show();});toggle(panel,"Desktop websites (WebView)","desktop",false);
  settingRow(panel,"Security and privacy","Use the Orion icon at the right of the bottom toolbar",()->{dialog.dismiss();securityPrivacy();});
  section(panel,"BROWSER DATA");settingRow(panel,"Bookmarks","Saved websites",()->bookmarks());settingRow(panel,"Reading list","Saved pages and read status",()->readingList());settingRow(panel,"Browsing history","Recent visited pages",()->historyLibrary());
@@ -1283,5 +1313,5 @@ public class MainActivity extends Activity {
  @Override public void onBackPressed(){if(address.hasFocus()){address.clearFocus();return;}if(geckoActive){if(geckoCanGoBack)geckoGoBack();else closeGecko();return;}if(selected>=0&&current().canGoBack()){current().goBack();return;}super.onBackPressed();}
  @Override protected void onPause(){flushSession();super.onPause();}
  @Override protected void onStop(){flushSession();aiInForeground=false;super.onStop();}
- @Override protected void onDestroy(){if(aiBridge!=null)aiBridge.stop();UpdateChecker.listener=null;flushSession();sessionClosed=true;sessionHandler.removeCallbacks(sessionWriter);homeHandler.removeCallbacks(openHomeAfterTap);if(geckoActive)closeGecko();hideHome();content.removeAllViews();homeTabs.clear();if(getPreferences(0).getBoolean("zero_cache",false))clearResourceCaches(false);for(WebView w:tabs)w.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){if(assistant!=null)assistant.stop();UpdateChecker.listener=null;flushSession();sessionClosed=true;sessionHandler.removeCallbacks(sessionWriter);homeHandler.removeCallbacks(openHomeAfterTap);if(geckoActive)closeGecko();hideHome();content.removeAllViews();homeTabs.clear();if(getPreferences(0).getBoolean("zero_cache",false))clearResourceCaches(false);for(WebView w:tabs)w.destroy();super.onDestroy();}
 }
