@@ -129,6 +129,10 @@ add_executable(${APPLICATION_COMMAND}
   src/window/columnview/window_list_synced_devices_listview.cpp
   src/window/columnview/extensions_listview.cpp
   src/window/main_window/main_window.cpp
+  src/ai/orion_assistant.cpp
+  src/ai/ai_key_store.cpp
+  src/ai/ai_ui.cpp
+  src/ai/ai_webkit_bridge.cpp
   src/window/main_window/orion_window_iface.cpp
   src/window/main_window/header/header_bar.cpp
   src/window/main_window/header/bookmarks_bar.cpp
@@ -285,6 +289,8 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4>=4.18)
 pkg_check_modules(LIBADWAITA1 REQUIRED IMPORTED_TARGET libadwaita-1>=1.7)
 pkg_check_modules(LIBSECRET REQUIRED IMPORTED_TARGET libsecret-1)
+pkg_check_modules(JSONGLIB REQUIRED IMPORTED_TARGET json-glib-1.0)
+pkg_check_modules(LIBSOUP3 REQUIRED IMPORTED_TARGET libsoup-3.0>=3.4)
 pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
 pkg_check_modules(PANGOFC REQUIRED IMPORTED_TARGET pangofc)
 
@@ -322,6 +328,8 @@ target_link_libraries(${APPLICATION_COMMAND}
     PRIVATE PkgConfig::GTK4
     PRIVATE PkgConfig::LIBADWAITA1
     PRIVATE PkgConfig::LIBSECRET
+    PRIVATE PkgConfig::JSONGLIB
+    PRIVATE PkgConfig::LIBSOUP3
     PRIVATE PkgConfig::FONTCONFIG
     PRIVATE PkgConfig::PANGOFC
     orion_core

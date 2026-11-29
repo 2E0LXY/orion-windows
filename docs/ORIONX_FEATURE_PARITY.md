@@ -25,3 +25,9 @@ Android is the reference for behaviour and design. Windows (WinUI 3, C#) and Lin
 
 ## Verification status
 Android: CI-built, device-untested. Windows/Linux: not buildable on free CI (needs vendored WebKit/CEF); code must be reviewed and built on a real machine before release.
+
+## Linux status (claude/desktop-builds)
+- `platforms/linux/app/src/ai/`: `orion_assistant` (providers, agent loop, model list), `ai_key_store` (libsecret), `ai_ui` (floating button, chat panel, settings window), `ai_webkit_bridge` (browser tools on the current WebKitWebView).
+- Wired into `main_window` (overlay + create/destroy) and `app/CMakeLists.txt` (json-glib, libsoup3).
+- Compiled standalone against GTK 4.14 / libsoup 3.4 / json-glib / libsecret; allowlist and scrub checks run. NOT built inside the full app (needs WebKit + GTK 4.18 + libadwaita 1.7) and not run.
+- Gaps vs Android: "tabs" tool reports the current tab only; the button uses a ring plus "AI" until the Orion logo resource is wired; settings is a plain window, not AdwPreferencesDialog.

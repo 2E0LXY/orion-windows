@@ -87,6 +87,8 @@
 #include "window/main_window/header/tab_bar.h"
 #include "window/fill_password_dialog.h"
 #include "window/tab_switcher.h"
+#include "ai/ai_ui.h"
+#include "ai/ai_webkit_bridge.h"
 #include "window/set_default_search_engine_dialog.h"
 #include "content_block/embedded_filter_lists.h"
 
@@ -234,6 +236,9 @@ struct _MainWindow
     MainWindowCppWrapper wrapper;
     gboolean is_active = FALSE; // whether this window has focus
     GtkBox* page_tabview_box;
+    GtkOverlay* ai_overlay;
+    orionx::ai::BrowserBridge* ai_bridge = nullptr;
+    orionx::ai::AiUi* ai_ui = nullptr;
     GtkBox* main_box;
     GtkBox* tab_bar_box;
     TabBar* tab_bar;
@@ -1210,6 +1215,8 @@ main_window_dispose(GObject* object)
     MainWindow* self = MAIN_WINDOW(object);
     
     gtk_widget_insert_action_group(GTK_WIDGET(self), "profile", NULL);
+    delete self->ai_ui; self->ai_ui = nullptr;
+    delete self->ai_bridge; self->ai_bridge = nullptr;
 
     g_clear_pointer(&self->sidebar_button_popover, orion::gtk::widget_unparent_wrapper);
     g_clear_pointer(&self->window_list_button_popover, orion::gtk::widget_unparent_wrapper);
@@ -4583,6 +4590,10 @@ main_window_constructed(GObject* object)
             }
         }
     });
+
+    // OrionX AI assistant: floating button + chat panel (hidden in private windows and until a key is verified)
+    self->ai_bridge = orionx::ai::make_webkit_bridge(self).release();
+    self->ai_ui = new orionx::ai::AiUi(self->ai_overlay, self->ai_bridge);
 }
 
 // profile_id and window_id of main window are not set here yet
@@ -4712,6 +4723,7 @@ main_window_class_init(MainWindowClass* klass)
 	gtk_style_context_add_provider_for_display(display, GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_USER);
     g_object_unref(provider);
 
+    gtk_widget_class_bind_template_child(widget_class, MainWindow, ai_overlay);
     gtk_widget_class_bind_template_child(widget_class, MainWindow, header_bar);
     gtk_widget_class_bind_template_child(widget_class, MainWindow, bookmarks_bar);
     gtk_widget_class_bind_template_child(widget_class, MainWindow, find_bar);
