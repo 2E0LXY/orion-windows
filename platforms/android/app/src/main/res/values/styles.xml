@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="orion_boot_background">#02020A</color>
+    <!-- Same parent as before, with the OrionX logo as the window background so there is no white flash at start-up. -->
+    <style name="OrionBoot" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/orionx_boot_window</item>
+    </style>
+</resources>

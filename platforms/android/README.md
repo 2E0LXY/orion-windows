@@ -227,3 +227,32 @@ The [official symbol for new community development](../../assets/orion-mark.svg)
 The repository intentionally retains **source code, Android tests, the Android build recipe and platform-preservation materials**. No obsolete Android APK/ZIP files were tracked at audit time. Generated Gradle directories, local Android SDK settings, IDE caches, `.apk` and `.aab` outputs are now explicitly excluded by [.gitignore](../../.gitignore).
 
 **[Standalone ARM64 test APK](https://github.com/2E0LXY/orion-windows/releases/download/android-claude-test/Orion-Browser-Android-test.apk)** · [matching SHA-256 checksum](https://github.com/2E0LXY/orion-windows/releases/download/android-claude-test/Orion-Browser-Android-test.apk.sha256) · [versioned prereleases](https://github.com/2E0LXY/orion-windows/releases). No unzip step is required. GitHub Release assets only become available following successful CI and release publishing; never treat a compile as device/security verification.
+
+## Download manager
+
+Orion Android has its own download manager (`uk.community.orion.dm`). Open it with a swipe up from the bottom toolbar or from the hamburger menu.
+
+| Area | What is implemented |
+|---|---|
+| Transfer | Multi-connection segmented HTTP(S), FTP/FTPS and SFTP; segments split dynamically when a connection finishes early; pause/resume survives app and process restarts; retry with back-off; `If-Range` validation so a changed file is never stitched together |
+| Links | Fresh link re-discovery from the originating page when a signed URL expires (403/410/404), manual "New link", Metalink v3/v4, `Link: rel=duplicate` and `Digest` headers, mirror fail-over |
+| Control | Global and per-download speed limit, daily/monthly data quota, simultaneous-download limit, Wi-Fi only, priority, time-of-day window, start-at time (exact alarm) |
+| Automation | Link grabber (extension and include/exclude regex filters), site spider (depth 1-3, same-site, robots.txt), batch queueing, automatic folders by type (Video, Audio, Images, Documents, Archives, Apps, Torrents) |
+| Post actions | Extract zip/tar/tar.gz (path-traversal and expansion-bomb guarded), safety check (type vs name, SHA-256 — not an antivirus), notification, close Orion when the queue finishes |
+| Integrity | MD5, SHA-1 and SHA-256 verification (user-supplied, Metalink or `Digest` header); mismatches are deleted and reported |
+| Browser | Downloads from WebView tabs inherit cookies, referer and user agent; magnet, `.torrent`, `.m3u8`, `.mpd` and FTP links are taken over; media streams are sniffed from page requests ("Detected media"); magnet links and `.torrent` files open Orion from other apps |
+| Streams | HLS (incl. AES-128, fMP4, byte ranges, separate audio) and static DASH (SegmentTemplate/Timeline/List/BaseURL); choose resolution; video and audio merged losslessly into MP4 with MediaMuxer |
+| Torrents | Built-in libtorrent (jlibtorrent 1.2.0.18, arm64): magnet links, `.torrent` files, DHT, optional seeding |
+| Network | HTTP and SOCKS5 proxy; Basic, Bearer and Digest authentication |
+| Privacy | Cookies, passwords and tokens are sealed with an Android Keystore key; downloads started in a private tab are never written to disk; "Clear browsing data" also clears download history |
+
+### Not supported (reported in the app, not silently ignored)
+
+- **RTMP / RTSP**: needs a native media library (for example FFmpeg) that is not bundled.
+- **NTLM and Kerberos**: Android's HTTP stack cannot negotiate them; Basic, Bearer and Digest work.
+- **DRM-protected or live streams** (SAMPLE-AES, Widevine ContentProtection, dynamic MPD).
+- **Power-off after downloading**: Android does not allow it; the option closes Orion instead.
+- **Antivirus scanning**: Android has no scanning API; use the safety check and Play Protect.
+- **Gecko tabs**: GeckoView does not expose its cookie jar, so downloads from Gecko tabs are re-requested without cookies.
+- **Torrent peers** connect directly and ignore the proxy setting.
+- **Foreground service limit**: Android 15 caps data-sync services at six hours; the queue pauses cleanly and resumes when Orion is opened again.

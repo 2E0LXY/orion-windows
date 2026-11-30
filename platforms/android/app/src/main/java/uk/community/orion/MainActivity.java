@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.webkit.*;
 import android.widget.*;
 import java.util.*;
+import uk.community.orion.dm.DownloadCore;
 
 public class MainActivity extends Activity {
  final ArrayList<WebView> tabs=new ArrayList<>();
@@ -71,6 +72,17 @@ public class MainActivity extends Activity {
  }
 
  // Android owns default-browser selection; Orion never changes it silently.
+ static boolean bootShown;
+ @Override protected void onPostCreate(Bundle saved){super.onPostCreate(saved);if(saved==null&&!secondary&&!bootShown){bootShown=true;showBootSplash();}}
+ void showBootSplash(){
+  try{
+   final FrameLayout splash=new FrameLayout(this);splash.setBackgroundColor(0xff02020a);splash.setClickable(true);splash.setElevation(dp(100));
+   ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.orionx_boot);logo.setScaleType(ImageView.ScaleType.CENTER);logo.setContentDescription("OrionX Ultimate Browser");
+   splash.addView(logo,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
+   addContentView(splash,new ViewGroup.LayoutParams(-1,-1));
+   new Handler(Looper.getMainLooper()).postDelayed(()->{if(isFinishing()||isDestroyed())return;splash.animate().alpha(0f).setDuration(350).withEndAction(()->{if(splash.getParent() instanceof ViewGroup)((ViewGroup)splash.getParent()).removeView(splash);}).start();},1100);
+  }catch(RuntimeException ignored){}
+ }
  @Override protected void onNewIntent(Intent intent){
   super.onNewIntent(intent);setIntent(intent);openExternalUrl(intent);
  }
@@ -79,6 +91,7 @@ public class MainActivity extends Activity {
   Uri uri=intent.getData();
   if(uri==null)return;
   String url=uri.toString();
+  if("magnet".equalsIgnoreCase(uri.getScheme())||(intent.getType()!=null&&intent.getType().contains("bittorrent"))||url.toLowerCase(java.util.Locale.ROOT).endsWith(".torrent")){DownloadsUi.addDownload(this,url,null,intent.getType(),"","","",false);return;}
   if(!allowed(url)){Toast.makeText(this,"Unsupported link",Toast.LENGTH_SHORT).show();return;}
   if(geckoIncognito)closeGecko();
   if(selected>=0)navigate(url);
@@ -581,7 +594,7 @@ public class MainActivity extends Activity {
  HorizontalScrollView urlTools;
  boolean aiAddr=false;String aiSavedAddr="",aiSavedHint="";
  void submit(){if(aiAddr){String q=address.getText().toString().trim();if(!q.isEmpty())aiSubmit(q,()->address.setText(""));return;}navigate(address.getText().toString());address.clearFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);}
- void addressMenu(){android.widget.PopupMenu menu=new android.widget.PopupMenu(this,bar.getChildAt(0));menu.getMenu().add(0,1,0,"Open address");menu.setOnMenuItemClickListener(i->{submit();return true;});menu.show();}
+ void addressMenu(){android.widget.PopupMenu menu=new android.widget.PopupMenu(this,bar.getChildAt(0));menu.getMenu().add(0,1,0,"Open address");menu.getMenu().add(0,2,1,"Downloads");menu.getMenu().add(0,3,2,"Add download link…");menu.getMenu().add(0,4,3,"Grab links from this page…");menu.getMenu().add(0,5,4,"Detected media ("+DownloadsUi.sniffedCount()+")");menu.getMenu().add(0,6,5,"Download settings");menu.setOnMenuItemClickListener(i->{int id=i.getItemId();if(id==1)submit();else if(id==2)showDownloadPanel();else if(id==3)addDownloadByUrl();else if(id==4)DownloadToolsUi.grab(this,currentPageUrl(),cookieFor(currentPageUrl()),pageUserAgent(),privateTab());else if(id==5)DownloadsUi.showSniffed(this,currentPageUrl(),cookieFor(currentPageUrl()),pageUserAgent(),privateTab());else if(id==6)DownloadToolsUi.settings(this);return true;});menu.show();}
  Button button(String glyph,String label,Runnable r,boolean weight){Button b=new Button(this);b.setText("");b.setContentDescription(label);b.setTooltipText(label);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(0,0,0,0);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,24)));b.setCompoundDrawables(null,new Glyph(glyph),null,null);b.setGravity(Gravity.CENTER);b.setPadding(0,dp(12),0,0);bar.addView(b,new LinearLayout.LayoutParams(weight?0:dp(48),dp(48),weight?1:0));b.setOnClickListener(v->r.run());return b;}
  class Glyph extends Drawable {final String kind;final Paint p=new Paint(3);Glyph(String k){kind=k;setBounds(0,0,dp(24),dp(24));}public void draw(Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);p.setColor(Theme.icon);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStyle(Paint.Style.STROKE);Path a=new Path();switch(kind){case "back":a.moveTo(14,5);a.lineTo(7,12);a.lineTo(14,19);a.moveTo(7,12);a.lineTo(21,12);break;case "forward":case "go":a.moveTo(10,5);a.lineTo(17,12);a.lineTo(10,19);a.moveTo(3,12);a.lineTo(17,12);break;case "bookmark":a.moveTo(6,3);a.lineTo(18,3);a.lineTo(18,21);a.lineTo(12,16);a.lineTo(6,21);a.close();break;case "reload":c.drawArc(4,4,20,20,-45,300,false,p);a.moveTo(20,4);a.lineTo(20,10);a.lineTo(14,10);break;case "hamburger":a.moveTo(4,6);a.lineTo(20,6);a.moveTo(4,12);a.lineTo(20,12);a.moveTo(4,18);a.lineTo(20,18);break;case "plus":a.moveTo(12,4);a.lineTo(12,20);a.moveTo(4,12);a.lineTo(20,12);break;case "share":a.moveTo(12,15);a.lineTo(12,3);a.moveTo(7,8);a.lineTo(12,3);a.lineTo(17,8);a.moveTo(5,13);a.lineTo(5,21);a.lineTo(19,21);a.lineTo(19,13);break;case "find":c.drawCircle(10,10,6,p);a.moveTo(15,15);a.lineTo(21,21);break;case "home":a.moveTo(3,11);a.lineTo(12,3);a.lineTo(21,11);a.lineTo(21,21);a.lineTo(3,21);a.close();break;case "orion":p.setColor(Theme.accent);p.setStyle(Paint.Style.FILL);c.drawCircle(12,12,11,p);p.setColor(0xff26354e);c.drawCircle(12,12,8,p);p.setColor(0xfff5faff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.5f);c.drawCircle(12,12,5,p);break;case "tabs":c.drawRoundRect(3,3,21,21,4,4,p);p.setStyle(Paint.Style.FILL);p.setTextSize(11);p.setTextAlign(Paint.Align.CENTER);c.drawText(""+tabs.size(),12,16,p);break;default:p.setStyle(Paint.Style.FILL);for(int i=5;i<=19;i+=7)c.drawCircle(12,i,1.6f,p);}c.drawPath(a,p);c.restore();}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return PixelFormat.TRANSLUCENT;}}
  static final String[] SHORTCUTS={"Home","Save bookmark","Reload page","New tab","Share page","Find in page"};
@@ -1174,7 +1187,12 @@ public class MainActivity extends Activity {
    });win.getDecorView().requestApplyInsets();
   }
  }
- void downloadPage(String url,String disposition,String mime){if(!allowed(url)){Toast.makeText(this,"Unsupported download address",Toast.LENGTH_SHORT).show();return;}String name=URLUtil.guessFileName(url,disposition,mime).replaceAll("[^a-zA-Z0-9._ -]","_");if(name.isEmpty()||name.equals(".")||name.equals(".."))name="download";final String filename=name;new AlertDialog.Builder(this).setTitle("Download file?").setMessage(filename+"\n"+Uri.parse(url).getHost()).setNegativeButton("Cancel",null).setPositiveButton("Parallel (4)",(d,i)->ParallelDownload.start(this,url,filename,()->standardDownload(url,filename))).setNeutralButton("Standard",(d,i)->standardDownload(url,filename)).show();}
+ void downloadPage(String url,String disposition,String mime){if(!allowed(url)){Toast.makeText(this,"Unsupported download address",Toast.LENGTH_SHORT).show();return;}DownloadsUi.addDownload(this,url,disposition,mime,currentPageUrl(),cookieFor(url),pageUserAgent(),privateTab());}
+ String currentPageUrl(){try{if(geckoActive)return geckoAddress==null?"":geckoAddress;return selected>=0?String.valueOf(current().getUrl()):"";}catch(RuntimeException e){return "";}}
+ String cookieFor(String url){try{return geckoActive?"":String.valueOf(CookieManager.getInstance().getCookie(url)).replace("null","");}catch(RuntimeException e){return "";}}
+ String pageUserAgent(){try{return !geckoActive&&selected>=0?current().getSettings().getUserAgentString():"";}catch(RuntimeException e){return "";}}
+ boolean privateTab(){return geckoActive&&geckoIncognito;}
+ void addDownloadByUrl(){android.widget.EditText box=new android.widget.EditText(this);box.setHint("https://…  ftp://…  sftp://…  magnet:?…");box.setSingleLine(false);try{ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cm!=null&&cm.hasPrimaryClip()&&cm.getPrimaryClip().getItemCount()>0){CharSequence c=cm.getPrimaryClip().getItemAt(0).coerceToText(this);String t=c==null?"":c.toString().trim();if(t.startsWith("http")||t.startsWith("ftp")||t.startsWith("sftp")||t.startsWith("magnet:"))box.setText(t);}}catch(RuntimeException ignored){}new AlertDialog.Builder(this).setTitle("Add download").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Next",(d,i)->DownloadsUi.addDownload(this,box.getText().toString().trim(),null,null,"","","",privateTab())).show();}
  void standardDownload(String url,String filename){try{android.app.DownloadManager.Request req=new android.app.DownloadManager.Request(Uri.parse(url));req.setTitle(filename);req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,filename);long downloadId=((android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);rememberDownload(downloadId);ParallelDownload.State old=ParallelDownload.snapshot();if(old!=null&&old.finished&&!old.success&&url.equals(old.url))old.status="Parallel failed · standard download queued";Toast.makeText(this,"Download queued · swipe up from the bottom toolbar for status",Toast.LENGTH_LONG).show();}catch(Exception e){ParallelDownload.State old=ParallelDownload.snapshot();if(old!=null&&url.equals(old.url)&&old.finished&&!old.success)old.status="Standard download could not be queued · tap Retry";Toast.makeText(this,"Unable to queue download",Toast.LENGTH_SHORT).show();}}
 
  // Standard download IDs survive app restarts; the system owns their transfer state.
@@ -1227,6 +1245,7 @@ public class MainActivity extends Activity {
  }
  void updateDownloadRows(LinearLayout list){
   list.removeAllViews();boolean any=false;
+  if(DownloadsUi.fillRows(this,list))any=true;
   ParallelDownload.State transfer=ParallelDownload.snapshot();
   if(transfer!=null){
    any=true;long total=transfer.total,done=transfer.done.get();
@@ -1287,6 +1306,8 @@ public class MainActivity extends Activity {
   panel.setPadding(dp(18),dp(12),dp(18),dp(16));panel.setBackground(round(0xff17263d,20));
   LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
   TextView title=downloadLabel("Downloads",22);header.addView(title,new LinearLayout.LayoutParams(0,dp(52),1));
+  header.addView(geckoButton("+","Add download",()->addDownloadByUrl()),new LinearLayout.LayoutParams(dp(52),dp(52)));
+  header.addView(geckoButton("⚙","Download settings",()->DownloadToolsUi.settings(this)),new LinearLayout.LayoutParams(dp(52),dp(52)));
   Button close=geckoButton("×","Close downloads",()->dialog.dismiss());
   header.addView(close,new LinearLayout.LayoutParams(dp(52),dp(52)));panel.addView(header);
   TextView hint=downloadLabel("Swipe up from the bottom toolbar to reopen this panel.",13);panel.addView(hint);
@@ -1392,7 +1413,7 @@ public class MainActivity extends Activity {
   }else loadWebUrl(current(),url);
  }
  void newTab(){if(tabs.size()>=20){Toast.makeText(this,"20 tabs open. Close a tab first.",Toast.LENGTH_SHORT).show();return;}WebView w=new WebView(this);WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSafeBrowsingEnabled(true);CookieManager.getInstance().setAcceptThirdPartyCookies(w,false);
- w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString()))return true;if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:Theme.text);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
+ w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){DownloadsUi.sniff(request.getUrl().toString());if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(r.getUrl()!=null&&DownloadsUi.interceptUrl(MainActivity.this,r.getUrl().toString(),v.getUrl(),CookieManager.getInstance().getCookie(r.getUrl().toString()),v.getSettings().getUserAgentString(),false))return true;if(!allowed(r.getUrl().toString()))return true;if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:Theme.text);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
  w.setWebChromeClient(new WebChromeClient(){@Override public void onProgressChanged(WebView v,int p){if(selected>=0&&v==current()){progress.setProgress(p);progress.setVisibility(p<100?View.VISIBLE:View.INVISIBLE);}}@Override public void onPermissionRequest(PermissionRequest r){mediaPermission(w,r);}@Override public void onPermissionRequestCanceled(PermissionRequest r){if(pendingMedia==r)pendingMedia=null;}@Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback cb){locationPermission(w,origin,cb); }});
  w.setDownloadListener((url,ua,disposition,mime,length)->downloadPage(url,disposition,mime));applySettings(w);tabs.add(w);show(tabs.size()-1);home(w);saveSession();}
  PermissionRequest pendingMedia; WebView permissionTab; String[] mediaResources; GeolocationPermissions.Callback pendingLocation; String locationOrigin;
@@ -1663,7 +1684,7 @@ public class MainActivity extends Activity {
    if(!css.isEmpty())v.evaluateJavascript(Shields.injectCssScript(css),null);
   }catch(Exception ignored){}
  }
- void clearNormalDataNow(){
+ void clearNormalDataNow(){DownloadCore.get(this).clearHistory();
   try{
    WebStorage.getInstance().deleteAllData();getPreferences(0).edit().remove("recent_history").apply();clearSavedSession();
    for(WebView w:tabs){w.clearCache(true);w.clearHistory();w.clearFormData();}
@@ -1786,7 +1807,7 @@ public class MainActivity extends Activity {
   if(getPreferences(0).getBoolean("addr_top",false)){root.addView(ab,0,abp);root.addView(progress,1,pp);root.addView(urlTools,2);}
   else{int i=root.indexOfChild(updateBanner)+1;root.addView(progress,i,pp);root.addView(urlTools,i+1);root.addView(ab,i+2,abp);}
  }
- void clearBrowsingData(){new AlertDialog.Builder(this).setTitle("Clear browsing data?").setMessage("Clear normal WebView cookies, site storage, cache and tab history, plus Orion recent URL history. GeckoView data may require separate clearing. This may sign you out. Bookmarks are retained.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,i)->{WebStorage.getInstance().deleteAllData();getPreferences(0).edit().remove("recent_history").apply();clearSavedSession();for(WebView w:tabs){w.clearCache(true);w.clearHistory();w.clearFormData();}CookieManager cookies=CookieManager.getInstance();cookies.removeAllCookies(removed->{cookies.flush();if(!isFinishing()&&!isDestroyed())Toast.makeText(this,"Normal WebView cookies, site data and Orion recent history cleared",Toast.LENGTH_LONG).show();});}).show();}
+ void clearBrowsingData(){new AlertDialog.Builder(this).setTitle("Clear browsing data?").setMessage("Clear normal WebView cookies, site storage, cache and tab history, plus Orion recent URL history. GeckoView data may require separate clearing. This may sign you out. Bookmarks are retained.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,i)->{DownloadCore.get(this).clearHistory();DownloadsUi.clearSniffed();WebStorage.getInstance().deleteAllData();getPreferences(0).edit().remove("recent_history").apply();clearSavedSession();for(WebView w:tabs){w.clearCache(true);w.clearHistory();w.clearFormData();}CookieManager cookies=CookieManager.getInstance();cookies.removeAllCookies(removed->{cookies.flush();if(!isFinishing()&&!isDestroyed())Toast.makeText(this,"Normal WebView cookies, site data and Orion recent history cleared",Toast.LENGTH_LONG).show();});}).show();}
  @Override public void onBackPressed(){if(address.hasFocus()){address.clearFocus();return;}if(geckoActive){if(geckoCanGoBack)geckoGoBack();else closeGecko();return;}if(selected>=0&&current().canGoBack()){current().goBack();return;}super.onBackPressed();}
  @Override protected void onPause(){flushSession();if(!geckoActive&&selected>=0&&selected<tabs.size()&&!getPreferences(0).getBoolean("bg_play",true))tabs.get(selected).onPause();super.onPause();}
  @Override protected void onStop(){flushSession();aiInForeground=false;if(geckoActive&&geckoIncognito&&getPreferences(0).getBoolean("lock_private",false))needUnlock=true;super.onStop();}

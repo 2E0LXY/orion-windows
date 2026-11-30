@@ -14,6 +14,9 @@ android { namespace 'uk.community.orion'; compileSdk 36
 
 dependencies {
  implementation 'org.mozilla.geckoview:geckoview:153.0.20260810162159'
+ implementation 'com.frostwire:jlibtorrent:1.2.0.18'
+ implementation 'com.frostwire:jlibtorrent-android-arm64:1.2.0.18'
+ implementation 'com.github.mwiede:jsch:2.27.2'
  testImplementation 'junit:junit:4.13.2'
  testImplementation 'org.json:json:20240303'
 }
