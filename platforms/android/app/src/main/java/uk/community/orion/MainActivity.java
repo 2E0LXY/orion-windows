@@ -39,10 +39,10 @@ public class MainActivity extends Activity {
  button("go","Open address",()->submit(),false);
 
  urlTools=new HorizontalScrollView(this);urlTools.setVisibility(View.GONE);urlTools.setHorizontalScrollBarEnabled(false);
- LinearLayout utl=new LinearLayout(this);utl.setPadding(dp(8),dp(2),dp(8),dp(2));urlTools.addView(utl);
+ LinearLayout utl=new LinearLayout(this);utl.setPadding(dp(12),dp(2),dp(84),dp(6));utl.setGravity(Gravity.CENTER_VERTICAL);urlTools.addView(utl);
  String[] ul={"Clear","Copy","Paste","Open in new tab"};
  for(String lab:ul){
-  Button ub=new Button(this);ub.setAllCaps(false);ub.setText(lab);ub.setTextSize(13);ub.setMinWidth(0);ub.setFocusable(false);ub.setFocusableInTouchMode(false);
+  Button ub=new Button(this);ub.setAllCaps(false);ub.setText(lab);ub.setTextSize(13);ub.setMinWidth(0);ub.setMinHeight(0);ub.setMinimumWidth(0);ub.setMinimumHeight(0);ub.setStateListAnimator(null);ub.setElevation(0);ub.setTextColor(Theme.text);ub.setBackground(round(Theme.panel,18));ub.setPadding(dp(14),0,dp(14),0);ub.setFocusable(false);ub.setFocusableInTouchMode(false);
   ub.setOnClickListener(v->{
    android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
    if(lab.equals("Clear")){address.setText("");}
@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
    else if(lab.equals("Paste")){if(cm.hasPrimaryClip()&&cm.getPrimaryClip().getItemCount()>0){CharSequence t=cm.getPrimaryClip().getItemAt(0).coerceToText(this);int st=Math.max(0,address.getSelectionStart()),en=Math.max(0,address.getSelectionEnd());address.getText().replace(Math.min(st,en),Math.max(st,en),t);}}
    else{String t=address.getText().toString().trim();if(!t.isEmpty()){newTab();navigate(t);address.clearFocus();}}
   });
-  utl.addView(ub,new LinearLayout.LayoutParams(-2,dp(40)));
+  LinearLayout.LayoutParams ulp=new LinearLayout.LayoutParams(-2,dp(34));ulp.rightMargin=dp(8);utl.addView(ub,ulp);
  }
  root.addView(urlTools,root.indexOfChild((View)address.getParent()));
  address.setOnFocusChangeListener((v,has)->{if(urlTools!=null)urlTools.setVisibility(has&&!aiAddr?View.VISIBLE:View.GONE);});
