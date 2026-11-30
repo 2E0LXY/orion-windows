@@ -321,7 +321,7 @@ class OrionUiContract(unittest.TestCase):
         self.assertIn('@drawable/orion_launcher_monochrome', adaptive)
         self.assertIn('M79,21 L83,30 L93,34', foreground)
         self.assertIn('M79,21 L83,30 L93,34', monochrome)
-        self.assertIn('releases/download/android-latest-test/Orion-Browser-Android-test.apk', (APP/"README.md").read_text(encoding="utf-8"))
+        self.assertIn('releases/download/android-claude-test/Orion-Browser-Android-test.apk', (APP/"README.md").read_text(encoding="utf-8"))
         self.assertIn('gh release upload "$latest_tag" Orion-Browser-Android-test.apk Orion-Browser-Android-test.apk.sha256 --clobber', workflow)
         self.assertNotIn('actions/upload-artifact@', workflow)
 
