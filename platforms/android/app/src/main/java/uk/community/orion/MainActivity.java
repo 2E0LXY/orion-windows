@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
  back=button("back","Back",()->{if(geckoActive)geckoGoBack();else if(current().canGoBack())current().goBack();},true);
  forward=button("forward","Forward",()->{if(geckoActive)geckoGoForward();else if(current().canGoForward())current().goForward();},true);
  Button homeButton=button("home","Home. Hold to save current page; triple tap to reset",()->homeTap(),true);homeButton.setOnLongClickListener(v->{saveCurrentHomepage();return true;});count=button("tabs","Switch tabs. Hold for windows",()->chooseTab(),true);count.setOnLongClickListener(v->{windowMenu();return true;});button("menu","Browser menu",()->menu(),true);Button orionSecurity=button("orion","Orion security and privacy",()->securityPrivacy(),true);Drawable officialOrion=getDrawable(R.drawable.orion_icon);if(officialOrion!=null){officialOrion.setBounds(0,0,dp(24),dp(24));orionSecurity.setCompoundDrawables(null,officialOrion,null,null);}updateToolbar();tabletTabs=new LinearLayout(this);root.addView(tabletTabs,0,new LinearLayout.LayoutParams(-1,dp(48)));tabletTabs.setVisibility(View.GONE);
- address.setOnTouchListener(new View.OnTouchListener(){float x,y;public boolean onTouch(View v,android.view.MotionEvent e){if(!getPreferences(0).getBoolean("tab_swipe",true))return false;if(e.getActionMasked()==MotionEvent.ACTION_DOWN){x=e.getX();y=e.getY();}if(e.getActionMasked()==MotionEvent.ACTION_UP&&Math.abs(e.getX()-x)>dp(80)&&Math.abs(e.getY()-y)<dp(40)&&tabs.size()>1){show((selected+(e.getX()>x?-1:1)+tabs.size())%tabs.size());return true;}return false;}});FrameLayout frame=new FrameLayout(this);frame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(frame);buildAiFab(frame);root.requestApplyInsets();if(secondary||!restoreSession()){newTab();String wu=getIntent().getStringExtra("orion_url");if(secondary&&wu!=null)navigate(wu);else if(!secondary&&getPreferences(0).getInt("startup_mode",0)==1)homeActive();}if(UpdateChecker.statusText!=null)showUpdateBanner(UpdateChecker.statusText);else if(UpdateChecker.available!=null)showUpdateBanner(updateAvailableText(UpdateChecker.available));checkForUpdates(false);openExternalUrl(getIntent());updateAiFab();if(getPreferences(0).getBoolean("zero_cache",false))clearResourceCaches(false);
+ address.setOnTouchListener(new View.OnTouchListener(){float x,y;public boolean onTouch(View v,android.view.MotionEvent e){if(!getPreferences(0).getBoolean("tab_swipe",true))return false;if(e.getActionMasked()==MotionEvent.ACTION_DOWN){x=e.getX();y=e.getY();}if(e.getActionMasked()==MotionEvent.ACTION_UP&&Math.abs(e.getX()-x)>dp(80)&&Math.abs(e.getY()-y)<dp(40)&&tabs.size()>1){show((selected+(e.getX()>x?-1:1)+tabs.size())%tabs.size());return true;}return false;}});FrameLayout frame=new FrameLayout(this);frame.addView(root,new FrameLayout.LayoutParams(-1,-1));setContentView(frame);buildAiFab(frame);if(b==null&&!secondary&&getPreferences(0).getBoolean("boot_logo",true))showBootLogo(frame);root.requestApplyInsets();if(secondary||!restoreSession()){newTab();String wu=getIntent().getStringExtra("orion_url");if(secondary&&wu!=null)navigate(wu);else if(!secondary&&getPreferences(0).getInt("startup_mode",0)==1)homeActive();}if(UpdateChecker.statusText!=null)showUpdateBanner(UpdateChecker.statusText);else if(UpdateChecker.available!=null)showUpdateBanner(updateAvailableText(UpdateChecker.available));checkForUpdates(false);openExternalUrl(getIntent());updateAiFab();if(getPreferences(0).getBoolean("zero_cache",false))clearResourceCaches(false);
  }
 
  // Android owns default-browser selection; Orion never changes it silently.
@@ -929,14 +929,10 @@ public class MainActivity extends Activity {
   LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setGravity(Gravity.CENTER_HORIZONTAL);
   int top=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?dp(16):dp(30);
   column.setPadding(dp(16),top,dp(16),dp(24));
-  android.widget.ImageView emblem=new android.widget.ImageView(this);emblem.setImageResource(R.drawable.orion_icon);emblem.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);emblem.setContentDescription("Orion logo");
-  LinearLayout.LayoutParams emblemParams=new LinearLayout.LayoutParams(dp(88),dp(88));column.addView(emblem,emblemParams);
-  TextView title=new TextView(this);title.setText("OrionX");title.setTextSize(32);title.setTextColor(Theme.text);
-  title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setGravity(Gravity.CENTER);
-  LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(16);column.addView(title,titleParams);
-  TextView subtitle=new TextView(this);subtitle.setText("ANDROID BROWSER");subtitle.setTextSize(12);subtitle.setLetterSpacing(.24f);
-  subtitle.setTextColor(Theme.sub);subtitle.setGravity(Gravity.CENTER);
-  LinearLayout.LayoutParams subParams=new LinearLayout.LayoutParams(-1,-2);subParams.topMargin=dp(8);column.addView(subtitle,subParams);
+  android.widget.ImageView emblem=new android.widget.ImageView(this);emblem.setImageResource(R.drawable.orionx_logo);emblem.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);emblem.setAdjustViewBounds(true);emblem.setContentDescription("OrionX Ultimate Browser logo");
+  emblem.setClipToOutline(true);emblem.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,Outline o){o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(18));}});
+  int logoW=Math.min(dp(340),getResources().getDisplayMetrics().widthPixels-dp(32));
+  LinearLayout.LayoutParams emblemParams=new LinearLayout.LayoutParams(logoW,logoW*9/16);column.addView(emblem,emblemParams);
   TextView instruction=new TextView(this);instruction.setText("Search or enter an address below.");
   instruction.setTextSize(16);instruction.setTextColor(Theme.sub);instruction.setGravity(Gravity.CENTER);
   LinearLayout.LayoutParams instructionParams=new LinearLayout.LayoutParams(-1,-2);instructionParams.topMargin=dp(22);column.addView(instruction,instructionParams);
@@ -1728,7 +1724,7 @@ public class MainActivity extends Activity {
   section(panel,"WINDOWS");settingRow(panel,"Windows","Open a new window (max 5). Hold the tabs button for more",()->windowMenu());
   Switch top=new Switch(this);top.setText("Address bar at the top");top.setTextColor(Theme.text);top.setTextSize(16);top.setPadding(dp(16),dp(8),dp(16),dp(8));top.setMinHeight(dp(56));
   top.setChecked(getPreferences(0).getBoolean("addr_top",false));top.setOnCheckedChangeListener((b,on)->{getPreferences(0).edit().putBoolean("addr_top",on).apply();applyAddressBarPosition();});panel.addView(top);
-  toggle(panel,"Night mode: force dark for web content","darkpages",false);
+  toggle(panel,"Night mode: force dark for web content","darkpages",false);toggle(panel,"Show OrionX logo when the app starts","boot_logo",true);
   section(panel,"CONTENT");
   toggle(panel,"Request desktop sites","desktop",false);
  });}
@@ -1782,6 +1778,12 @@ public class MainActivity extends Activity {
     btns.addView(b1);btns.addView(b2);btns.addView(b3);
     HorizontalScrollView hs=new HorizontalScrollView(this);hs.addView(btns);row.addView(hs);list.addView(row);}
   }),err->{});}catch(Throwable t){}
+ }
+ void showBootLogo(FrameLayout frame){
+  FrameLayout o=new FrameLayout(this);o.setBackgroundColor(0xff02020a);o.setClickable(true);
+  android.widget.ImageView iv=new android.widget.ImageView(this);iv.setImageResource(R.drawable.orionx_logo);iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);iv.setAdjustViewBounds(true);iv.setContentDescription("OrionX Ultimate Browser");
+  o.addView(iv,new FrameLayout.LayoutParams(-1,-1));frame.addView(o,new FrameLayout.LayoutParams(-1,-1));
+  new Handler(Looper.getMainLooper()).postDelayed(()->o.animate().alpha(0f).setDuration(350).withEndAction(()->{if(o.getParent()==frame)frame.removeView(o);}).start(),1100);
  }
  void applyAddressBarPosition(){
   if(address==null||urlTools==null)return;
