@@ -115,7 +115,7 @@ class OrionUiContract(unittest.TestCase):
         layout = method("void showHome(boolean gecko)", "class GeckoMark")
         self.assertIn('R.drawable.orionx_logo', layout)
         self.assertIn('emblem.setContentDescription("OrionX Ultimate Browser logo")', layout)
-        self.assertIn('instruction.setText("Search or enter an address below.")', layout)
+        self.assertIn('instruction.setText(instructionText())', layout)
         self.assertIn('powered.setText("Powered by GeckoView")', layout)
         self.assertIn("if(gecko)", layout)
         self.assertIn("homeOverlay=page", layout)

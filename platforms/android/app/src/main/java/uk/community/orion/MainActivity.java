@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams ulp=new LinearLayout.LayoutParams(-2,dp(34));ulp.rightMargin=dp(8);utl.addView(ub,ulp);
  }
  root.addView(urlTools,root.indexOfChild((View)address.getParent()));
- address.setOnFocusChangeListener((v,has)->{if(urlTools!=null)urlTools.setVisibility(has&&!aiAddr?View.VISIBLE:View.GONE);});
+ address.setOnFocusChangeListener((v,has)->{if(urlTools!=null)urlTools.setVisibility(has&&!aiAddr?View.VISIBLE:View.GONE);keepFabClear();});
  navigation=new LinearLayout(this);navigation.setGravity(Gravity.CENTER_VERTICAL);root.addView(navigation,new LinearLayout.LayoutParams(-1,dp(56)));bar=navigation;
  aiBanner=new TextView(this);
  aiBanner.setText("AI ASSISTANT WORKING · TAP TO OPEN OR STOP");
@@ -344,7 +344,7 @@ public class MainActivity extends Activity {
       if(moved){v.setX(Math.max(0,Math.min(dm.widthPixels-size,e.getRawX()+ox)));v.setY(Math.max(dp(40),Math.min(dm.heightPixels-size-dp(120),e.getRawY()+oy)));}
       return true;
      case MotionEvent.ACTION_UP:
-      if(moved)prefs.edit().putFloat("ai_fab_x",v.getX()).putFloat("ai_fab_y",v.getY()).apply();else v.performClick();
+      if(moved){prefs.edit().putFloat("ai_fab_x",v.getX()).putFloat("ai_fab_y",v.getY()).apply();keepFabClear();}else v.performClick();
       return true;
      default:return true;
     }
@@ -357,7 +357,7 @@ public class MainActivity extends Activity {
   SharedPreferences prefs=getPreferences(0);
   String p=prefs.getString("ai_provider",OrionAssistant.ANTHROPIC);
   boolean ok=prefs.getBoolean("ai_verified_"+p,false)&&OrionAssistant.hasKey(prefs,p)&&!geckoIncognito;
-  aiFab.setVisibility(ok?View.VISIBLE:View.GONE);
+  aiFab.setVisibility(ok?View.VISIBLE:View.GONE);if(ok)keepFabClear();
  }
  void aiVerifyKey(String p,String key,LinearLayout cfg){
   Toast.makeText(this,"Checking key…",Toast.LENGTH_SHORT).show();
@@ -924,7 +924,7 @@ public class MainActivity extends Activity {
  void showHome(boolean gecko){
   hideHome();
   FrameLayout page=new FrameLayout(this);page.setBackgroundColor(Theme.bg);
-  page.setContentDescription(gecko?"OrionX Android Browser. Powered by GeckoView. Search or enter an address below.":"OrionX Android Browser. Search or enter an address below.");
+  page.setContentDescription((gecko?"OrionX Android Browser. Powered by GeckoView. ":"OrionX Android Browser. ")+instructionText());
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
   LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);column.setGravity(Gravity.CENTER_HORIZONTAL);
   int top=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE?dp(16):dp(30);
@@ -933,7 +933,7 @@ public class MainActivity extends Activity {
   emblem.setClipToOutline(true);emblem.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,Outline o){o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(18));}});
   int logoW=Math.min(dp(340),getResources().getDisplayMetrics().widthPixels-dp(32));
   LinearLayout.LayoutParams emblemParams=new LinearLayout.LayoutParams(logoW,logoW*9/16);column.addView(emblem,emblemParams);
-  TextView instruction=new TextView(this);instruction.setText("Search or enter an address below.");
+  TextView instruction=new TextView(this);homeInstruction=instruction;instruction.setText(instructionText());
   instruction.setTextSize(16);instruction.setTextColor(Theme.sub);instruction.setGravity(Gravity.CENTER);
   LinearLayout.LayoutParams instructionParams=new LinearLayout.LayoutParams(-1,-2);instructionParams.topMargin=dp(22);column.addView(instruction,instructionParams);
   TextView verLine=new TextView(this);verLine.setText("OrionX "+shortVersion());verLine.setTextSize(12);verLine.setTextColor(0xff7f8ea6);verLine.setGravity(Gravity.CENTER);column.addView(verLine,new LinearLayout.LayoutParams(-1,-2));
@@ -1785,12 +1785,32 @@ public class MainActivity extends Activity {
   o.addView(iv,new FrameLayout.LayoutParams(-1,-1));frame.addView(o,new FrameLayout.LayoutParams(-1,-1));
   new Handler(Looper.getMainLooper()).postDelayed(()->o.animate().alpha(0f).setDuration(350).withEndAction(()->{if(o.getParent()==frame)frame.removeView(o);}).start(),1100);
  }
+ TextView homeInstruction;
+ String instructionText(){return getPreferences(0).getBoolean("addr_top",false)?"Search or enter an address above.":"Search or enter an address below.";}
+ void keepFabClear(){
+  if(aiFab==null||address==null)return;
+  aiFab.post(()->{
+   View bar=(View)address.getParent();if(bar==null||bar.getHeight()==0)return;
+   int[] b=new int[2];bar.getLocationOnScreen(b);int[] f=new int[2];((View)aiFab.getParent()).getLocationOnScreen(f);
+   float top=b[1]-f[1],bottom=top+bar.getHeight();
+   if(urlTools!=null&&urlTools.getVisibility()==View.VISIBLE){int[] u=new int[2];urlTools.getLocationOnScreen(u);float ut=u[1]-f[1];top=Math.min(top,ut);bottom=Math.max(bottom,ut+urlTools.getHeight());}
+   float y=aiFab.getY(),h=aiFab.getHeight();
+   if(y+h>top&&y<bottom){
+    boolean barTop=getPreferences(0).getBoolean("addr_top",false);
+    float ny=barTop?bottom+dp(8):top-h-dp(8);
+    aiFab.animate().y(ny).setDuration(150).start();
+    getPreferences(0).edit().putFloat("ai_fab_y",ny).apply();
+   }
+  });
+ }
  void applyAddressBarPosition(){
   if(address==null||urlTools==null)return;
   View ab=(View)address.getParent();ViewGroup.LayoutParams abp=ab.getLayoutParams(),pp=progress.getLayoutParams();
   root.removeView(ab);root.removeView(urlTools);root.removeView(progress);
   if(getPreferences(0).getBoolean("addr_top",false)){root.addView(ab,0,abp);root.addView(progress,1,pp);root.addView(urlTools,2);}
   else{int i=root.indexOfChild(updateBanner)+1;root.addView(progress,i,pp);root.addView(urlTools,i+1);root.addView(ab,i+2,abp);}
+  if(homeInstruction!=null)homeInstruction.setText(instructionText());
+  keepFabClear();
  }
  void clearBrowsingData(){new AlertDialog.Builder(this).setTitle("Clear browsing data?").setMessage("Clear normal WebView cookies, site storage, cache and tab history, plus Orion recent URL history. GeckoView data may require separate clearing. This may sign you out. Bookmarks are retained.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,i)->{WebStorage.getInstance().deleteAllData();getPreferences(0).edit().remove("recent_history").apply();clearSavedSession();for(WebView w:tabs){w.clearCache(true);w.clearHistory();w.clearFormData();}CookieManager cookies=CookieManager.getInstance();cookies.removeAllCookies(removed->{cookies.flush();if(!isFinishing()&&!isDestroyed())Toast.makeText(this,"Normal WebView cookies, site data and Orion recent history cleared",Toast.LENGTH_LONG).show();});}).show();}
  @Override public void onBackPressed(){if(address.hasFocus()){address.clearFocus();return;}if(geckoActive){if(geckoCanGoBack)geckoGoBack();else closeGecko();return;}if(selected>=0&&current().canGoBack()){current().goBack();return;}super.onBackPressed();}

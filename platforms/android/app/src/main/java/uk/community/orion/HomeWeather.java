@@ -157,7 +157,7 @@ final class HomeWeather {
 
   LinearLayout metrics=new LinearLayout(activity);metrics.setGravity(Gravity.CENTER);
   LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2);mp.topMargin=dp(10);card.addView(metrics,mp);
-  addMetric(metrics,"WIND",Math.round(winds.optDouble(current,0))+" km/h");
+  String cc=Locale.getDefault().getCountry();boolean mph="GB".equals(cc)||"US".equals(cc);double kmh=winds.optDouble(current,0);addMetric(metrics,"WIND",mph?Math.round(kmh*0.621371)+" mph":Math.round(kmh)+" km/h");
   addMetric(metrics,"HUMIDITY",Math.round(humidity.optDouble(current,0))+"%");
   addMetric(metrics,"RAIN",String.format(Locale.UK,"%.1f mm",rains.optDouble(current,0)));
 
@@ -229,12 +229,12 @@ final class HomeWeather {
   if(locationManager==null){chooseTown();return;}
   try{
    Location last=null;
-   for(String provider:new String[]{LocationManager.NETWORK_PROVIDER,LocationManager.PASSIVE_PROVIDER}){
-    if(!locationManager.isProviderEnabled(provider))continue;
+   for(String provider:new String[]{LocationManager.NETWORK_PROVIDER,LocationManager.PASSIVE_PROVIDER,"fused"}){
+    if(!locationManager.getAllProviders().contains(provider)||!locationManager.isProviderEnabled(provider))continue;
     Location loc=locationManager.getLastKnownLocation(provider);
-    if(loc!=null&&(last==null||loc.getTime()>last.getTime()))last=loc;
+    if(loc==null||System.currentTimeMillis()-loc.getTime()>30*60*1000L)continue;if(last==null||(loc.hasAccuracy()&&(!last.hasAccuracy()||loc.getAccuracy()<last.getAccuracy())))last=loc;
    }
-   if(last!=null&&System.currentTimeMillis()-last.getTime()<30*60*1000L){useCoordinates(last);return;}
+   if(last!=null&&(!last.hasAccuracy()||last.getAccuracy()<=5000f)){useCoordinates(last);return;}
    String provider=locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)?LocationManager.NETWORK_PROVIDER:null;
    if(provider==null){Toast.makeText(activity,"Turn on Android location or choose a town",Toast.LENGTH_LONG).show();return;}
    Toast.makeText(activity,"Finding approximate location…",Toast.LENGTH_SHORT).show();
@@ -280,6 +280,7 @@ final class HomeWeather {
      if(addresses!=null&&!addresses.isEmpty()){
       Address address=addresses.get(0);
       String locality=address.getLocality();
+      if(locality==null||locality.isEmpty())locality=address.getSubLocality();
       if(locality==null||locality.isEmpty())locality=address.getSubAdminArea();
       if(locality!=null&&!locality.isEmpty())label=locality;
      }
