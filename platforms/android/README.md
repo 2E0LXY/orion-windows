@@ -52,7 +52,7 @@ This local API and its foreground approval dialogs still require install, securi
 | **Updates** | Check on startup (at most every five minutes), four-connection segmented download, installed version shown in the app. |
 | **Compatibility** | WebView reports a Chrome user agent (no `wv` token) so sites do not reject it as an unsupported browser. |
 
-**Not done:** Android Auto (Google's browser category is parked-only and still rolling out), Orion Connect/sync, WebRTC and fingerprinting controls. Screenshots below predate these changes.
+**Not done:** Android Auto (Google's browser category is parked-only and still rolling out), Orion Connect/sync, WebRTC and fingerprinting controls. Screenshots do not yet show themes, windows, extensions or the address-bar AI.
 
 ## Download and install
 
@@ -65,18 +65,20 @@ This local API and its foreground approval dialogs still require install, securi
 
 ## Screenshots
 
-Physical-device captures from the 28 November 2026 test build (not a verification of every feature).
+<p align="center"><img src="docs/screenshots/orionx-logo.png" width="420" alt="OrionX Ultimate Browser logo"></p>
+
+Physical-device captures from build 274 (30 November 2026). Appearance only; they do not verify behaviour.
 
 <p>
-<img src="docs/screenshots/start-page-weather.webp" width="180" alt="Start page with ECMWF weather">
-<img src="docs/screenshots/main-menu.webp" width="180" alt="Main menu">
-<img src="docs/screenshots/downloads-multi-connection.webp" width="180" alt="Four-connection download panel">
-<img src="docs/screenshots/security-privacy-1.webp" width="180" alt="Security and privacy, part 1">
+<img src="docs/screenshots/menu.webp" width="180" alt="Main menu">
+<img src="docs/screenshots/url-tools.webp" width="180" alt="Address bar tools: Clear, Copy, Paste, Open in new tab">
+<img src="docs/screenshots/customise-menu.webp" width="180" alt="Customise menu">
+<img src="docs/screenshots/add-to-home.webp" width="180" alt="Add website to Home screen">
 </p>
 <p>
-<img src="docs/screenshots/security-privacy-2.webp" width="180" alt="Security and privacy, part 2">
-<img src="docs/screenshots/search-engine-picker.webp" width="180" alt="Search engine picker">
-<img src="docs/screenshots/settings-updates.webp" width="180" alt="Settings with update check">
+<img src="docs/screenshots/security-1.webp" width="180" alt="Security and privacy, part 1">
+<img src="docs/screenshots/security-2.webp" width="180" alt="Security and privacy, part 2">
+<img src="docs/screenshots/media.webp" width="180" alt="Media settings">
 </p>
 
 ## Using the browser

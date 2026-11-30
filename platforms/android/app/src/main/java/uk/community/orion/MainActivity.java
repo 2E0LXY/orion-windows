@@ -459,7 +459,7 @@ public class MainActivity extends Activity {
   if(aiAddr){aiExitMode();return;}
   if(assistant==null)assistant=newAssistant();
   String typedNow=address.getText().toString().trim();
-  String shownUrl=geckoActive?geckoAddress:String.valueOf(current().getUrl());
+  String cu=geckoActive?geckoAddress:current().getUrl();String shownUrl=cu==null?"":cu;
   final String pendingAsk=(!typedNow.isEmpty()&&(address.hasFocus()||!typedNow.equals(shownUrl)))?typedNow:null;
   aiSavedAddr=pendingAsk!=null?shownUrl:address.getText().toString();aiSavedHint=String.valueOf(address.getHint());aiAddr=true;
   address.setHint("Ask Orion AI… (Enter to send, AI button to exit)");address.setText("");
@@ -931,10 +931,10 @@ public class MainActivity extends Activity {
   column.setPadding(dp(16),top,dp(16),dp(24));
   android.widget.ImageView emblem=new android.widget.ImageView(this);emblem.setImageResource(R.drawable.orion_icon);emblem.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);emblem.setContentDescription("Orion logo");
   LinearLayout.LayoutParams emblemParams=new LinearLayout.LayoutParams(dp(88),dp(88));column.addView(emblem,emblemParams);
-  TextView title=new TextView(this);title.setText("Orion");title.setTextSize(32);title.setTextColor(Theme.text);
+  TextView title=new TextView(this);title.setText("OrionX");title.setTextSize(32);title.setTextColor(Theme.text);
   title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setGravity(Gravity.CENTER);
   LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(16);column.addView(title,titleParams);
-  TextView subtitle=new TextView(this);subtitle.setText("PRIVATE BROWSER");subtitle.setTextSize(12);subtitle.setLetterSpacing(.24f);
+  TextView subtitle=new TextView(this);subtitle.setText("ANDROID BROWSER");subtitle.setTextSize(12);subtitle.setLetterSpacing(.24f);
   subtitle.setTextColor(Theme.sub);subtitle.setGravity(Gravity.CENTER);
   LinearLayout.LayoutParams subParams=new LinearLayout.LayoutParams(-1,-2);subParams.topMargin=dp(8);column.addView(subtitle,subParams);
   TextView instruction=new TextView(this);instruction.setText("Search or enter an address below.");

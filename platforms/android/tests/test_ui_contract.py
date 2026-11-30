@@ -80,7 +80,7 @@ class OrionUiContract(unittest.TestCase):
         home = method("void showHome(boolean gecko)", "class GeckoMark")
         self.assertIn("HomeWeather.attach(this,weatherHost)", home)
         self.assertIn("emblem.setImageResource(R.drawable.orion_icon)", home)
-        self.assertIn('title.setText("Orion")', home)
+        self.assertIn('title.setText("OrionX")', home)
         self.assertIn('powered.setText("Powered by GeckoView")', home)
         self.assertIn("homeWeather.dispose()", SOURCE)
         self.assertIn("HomeWeather.settings(this)", SOURCE)
@@ -113,8 +113,8 @@ class OrionUiContract(unittest.TestCase):
 
     def test_start_page_shared_between_webview_and_geckoview(self):
         layout = method("void showHome(boolean gecko)", "class GeckoMark")
-        self.assertIn('title.setText("Orion")', layout)
-        self.assertIn('subtitle.setText("PRIVATE BROWSER")', layout)
+        self.assertIn('title.setText("OrionX")', layout)
+        self.assertIn('subtitle.setText("ANDROID BROWSER")', layout)
         self.assertIn('instruction.setText("Search or enter an address below.")', layout)
         self.assertIn('powered.setText("Powered by GeckoView")', layout)
         self.assertIn("if(gecko)", layout)
