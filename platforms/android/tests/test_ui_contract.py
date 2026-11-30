@@ -509,3 +509,10 @@ class OrionGeckoSessionContract(unittest.TestCase):
         self.assertIn('android.intent.category.CAR_LAUNCHER', MANIFEST)
         self.assertNotIn('screenOrientation', MANIFEST)
         self.assertIn('android:resizeableActivity="true"', MANIFEST)
+
+    def test_top_left_hamburger_replaces_go_button(self):
+        self.assertIn('button("hamburger","Address menu",()->addressMenu(),false);', SOURCE)
+        self.assertNotIn('button("go","Open address"', SOURCE)
+        self.assertLess(SOURCE.index('button("hamburger"'), SOURCE.index('address=new EditText(this)'))
+        self.assertIn('menu.getMenu().add(0,1,0,"Open address")', SOURCE)
+        self.assertIn('IME_ACTION_GO', SOURCE)
