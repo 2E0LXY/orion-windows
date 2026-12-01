@@ -79,9 +79,39 @@ public class MainActivity extends Activity {
   Uri uri=intent.getData();
   if(uri==null)return;
   String url=uri.toString();
+  if("content".equalsIgnoreCase(uri.getScheme())||"file".equalsIgnoreCase(uri.getScheme())){url=importLocalFile(uri);if(url==null)return;}
   if(!allowed(url)){Toast.makeText(this,"Unsupported link",Toast.LENGTH_SHORT).show();return;}
   if(geckoIncognito)closeGecko();
   if(selected>=0)navigate(url);
+ }
+ static final String LOCAL_HOST="local.orionx.invalid";
+ // Copies a shared/opened HTML file into private storage and serves it from a private https origin,
+ // so scripts and localStorage work and the page survives reloads and session restore.
+ String importLocalFile(Uri uri){
+  try{
+   String name="page.html";
+   if("content".equalsIgnoreCase(uri.getScheme())){try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst()&&c.getString(0)!=null)name=c.getString(0);}catch(Exception ignored){}}
+   else if(uri.getLastPathSegment()!=null)name=uri.getLastPathSegment();
+   name=name.replaceAll("[^A-Za-z0-9._-]","_");if(name.isEmpty()||name.startsWith("."))name="page.html";
+   String low=name.toLowerCase(java.util.Locale.ROOT);if(!low.endsWith(".html")&&!low.endsWith(".htm")&&!low.endsWith(".xhtml"))name=name+".html";
+   String id=Long.toString(System.currentTimeMillis(),36);
+   java.io.File dir=new java.io.File(getFilesDir(),"local/"+id);if(!dir.mkdirs()&&!dir.isDirectory())throw new java.io.IOException("Cannot create folder");
+   java.io.File out=new java.io.File(dir,name);long total=0;
+   try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.OutputStream o=new java.io.FileOutputStream(out)){
+    if(in==null)throw new java.io.IOException("Cannot read file");byte[] buf=new byte[65536];int n;
+    while((n=in.read(buf))!=-1){total+=n;if(total>25L*1024*1024)throw new java.io.IOException("File larger than 25 MB");o.write(buf,0,n);}
+   }
+   return "https://"+LOCAL_HOST+"/"+id+"/"+name;
+  }catch(SecurityException e){Toast.makeText(this,"OrionX was not given access to that file",Toast.LENGTH_LONG).show();return null;}
+  catch(Exception e){Toast.makeText(this,"Could not open file: "+e.getMessage(),Toast.LENGTH_LONG).show();return null;}
+ }
+ WebResourceResponse serveLocal(Uri u){
+  if(!LOCAL_HOST.equalsIgnoreCase(u.getHost()))return null;
+  java.util.List<String> seg=u.getPathSegments();
+  if(seg.size()!=2||!seg.get(0).matches("[a-z0-9]{1,16}")||!seg.get(1).matches("[A-Za-z0-9._-]{1,200}")||seg.get(1).startsWith("."))return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new java.io.ByteArrayInputStream(new byte[0]));
+  java.io.File f=new java.io.File(getFilesDir(),"local/"+seg.get(0)+"/"+seg.get(1));
+  try{String mime=seg.get(1).toLowerCase(java.util.Locale.ROOT).endsWith(".xhtml")?"application/xhtml+xml":"text/html";return new WebResourceResponse(mime,"UTF-8",new java.io.FileInputStream(f));}
+  catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new java.io.ByteArrayInputStream("This local file is no longer available. Open it again from your file manager.".getBytes()));}
  }
  boolean isDefaultBrowser(){
   if(Build.VERSION.SDK_INT>=29){
@@ -1383,7 +1413,7 @@ public class MainActivity extends Activity {
   }else loadWebUrl(current(),url);
  }
  void newTab(){if(tabs.size()>=20){Toast.makeText(this,"20 tabs open. Close a tab first.",Toast.LENGTH_SHORT).show();return;}WebView w=new WebView(this);WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSafeBrowsingEnabled(true);CookieManager.getInstance().setAcceptThirdPartyCookies(w,false);
- w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString()))return true;if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:Theme.text);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
+ w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){WebResourceResponse local=serveLocal(request.getUrl());if(local!=null)return local;if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString()))return true;if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:Theme.text);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
  w.setWebChromeClient(new WebChromeClient(){@Override public void onProgressChanged(WebView v,int p){if(selected>=0&&v==current()){progress.setProgress(p);progress.setVisibility(p<100?View.VISIBLE:View.INVISIBLE);}}@Override public void onPermissionRequest(PermissionRequest r){mediaPermission(w,r);}@Override public void onPermissionRequestCanceled(PermissionRequest r){if(pendingMedia==r)pendingMedia=null;}@Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback cb){locationPermission(w,origin,cb); }});
  w.setDownloadListener((url,ua,disposition,mime,length)->downloadPage(url,disposition,mime));applySettings(w);tabs.add(w);show(tabs.size()-1);home(w);saveSession();}
  PermissionRequest pendingMedia; WebView permissionTab; String[] mediaResources; GeolocationPermissions.Callback pendingLocation; String locationOrigin;
