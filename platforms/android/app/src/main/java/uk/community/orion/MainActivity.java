@@ -1429,7 +1429,7 @@ public class MainActivity extends Activity {
   for(String v:getPreferences(0).getString("download_ids","").split(",")){
    if(v.isEmpty()||manager==null)continue;
    try(android.database.Cursor c=manager.query(new android.app.DownloadManager.Query().setFilterById(Long.parseLong(v)))){
-    if(c!=null&&c.moveToFirst()){int st=c.getInt(c.getColumnIndex(android.app.DownloadManager.COLUMN_STATUS));if(st==android.app.DownloadManager.STATUS_RUNNING||st==android.app.DownloadManager.STATUS_PENDING||st==android.app.DownloadManager.STATUS_PAUSED)keep.add(v);}
+    if(c!=null&&c.moveToFirst()){int st=c.getInt(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS));if(st==android.app.DownloadManager.STATUS_RUNNING||st==android.app.DownloadManager.STATUS_PENDING||st==android.app.DownloadManager.STATUS_PAUSED)keep.add(v);}
    }catch(Exception ignored){}
   }
   getPreferences(0).edit().putString("download_ids",android.text.TextUtils.join(",",keep)).putString("parallel_done","").apply();
