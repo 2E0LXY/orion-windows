@@ -291,35 +291,25 @@ public class MainActivity extends Activity {
  }
  void aiConnectSettings(){
   if(assistant==null)assistant=newAssistant();
+  if(aiPanel!=null&&aiPanel.isShowing())aiPanel.dismiss();
   SharedPreferences prefs=getPreferences(0);
-  Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);
-  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(16),dp(20),dp(16),dp(20));page.setBackgroundColor(Theme.bg);
-  Button close=new Button(this);close.setAllCaps(false);close.setText("‹  Orion AI assistant");close.setContentDescription("Close Orion AI assistant");close.setOnClickListener(v->dialog.dismiss());page.addView(close,new LinearLayout.LayoutParams(-1,dp(56)));
-  ScrollView scroll=new ScrollView(this);LinearLayout items=new LinearLayout(this);items.setOrientation(LinearLayout.VERTICAL);scroll.addView(items);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout cfg=new LinearLayout(this);cfg.setOrientation(LinearLayout.VERTICAL);items.addView(cfg);aiBuildConfig(cfg);
-  section(items,"TASK");
-  EditText taskInput=new EditText(this);taskInput.setHint("What should the assistant do in the browser?");taskInput.setTextColor(Theme.text);taskInput.setHintTextColor(Theme.sub);taskInput.setMinLines(2);taskInput.setGravity(Gravity.TOP);taskInput.setBackground(round(Theme.panel,12));taskInput.setPadding(dp(14),dp(10),dp(14),dp(10));
-  LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.setMargins(dp(8),dp(8),dp(8),dp(8));items.addView(taskInput,tp);
-  LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);
-  Button send=new Button(this);send.setAllCaps(false);send.setText("Send");buttons.addView(send,new LinearLayout.LayoutParams(0,dp(52),1));
-  Button stop=new Button(this);stop.setAllCaps(false);stop.setText("Stop");stop.setOnClickListener(v->{assistant.stop();updateAiBanner();});buttons.addView(stop,new LinearLayout.LayoutParams(0,dp(52),1));
-  Button wipe=new Button(this);wipe.setAllCaps(false);wipe.setText("Clear");wipe.setOnClickListener(v->assistant.clear());buttons.addView(wipe,new LinearLayout.LayoutParams(0,dp(52),1));
-  items.addView(buttons);
-  TextView statusView=new TextView(this);statusView.setTextSize(14);statusView.setTextColor(Theme.sub);statusView.setPadding(dp(16),dp(10),dp(16),dp(4));items.addView(statusView);
-  TextView transcriptView=new TextView(this);transcriptView.setTextSize(15);transcriptView.setTextColor(Theme.text);transcriptView.setTextIsSelectable(true);transcriptView.setPadding(dp(16),dp(4),dp(16),dp(12));items.addView(transcriptView);
-  section(items,"PRIVACY");
-  TextView guidance=new TextView(this);guidance.setText("The assistant runs on this phone and talks directly to the provider you choose, using your own API key. Nothing goes through an Orion server and there is no network listener. Your task, and any page text, tab titles or URLs you approve, are sent to that provider under your account. Every browser action asks for your approval. Incognito, passwords and cookies are never shared. Text and clicks work in WebView tabs only.");
-  guidance.setTextSize(15);guidance.setTextColor(Theme.text);guidance.setPadding(dp(16),dp(12),dp(16),dp(16));items.addView(guidance);
-  aiRefresh=()->{
-   String t=assistant.transcript();
-   transcriptView.setText(t.isEmpty()?"No messages yet.":t);
-   statusView.setText("Status: "+assistant.status());
-   scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
-  };
-  aiRefresh.run();
-  send.setOnClickListener(v->aiSubmit(taskInput.getText().toString().trim(),()->taskInput.setText("")));
-  dialog.setOnDismissListener(d->aiRefresh=null);
-  dialog.setContentView(page);dialog.show();dialog.getWindow().setLayout(-1,-1);
+  subPage("Orion AI assistant",items->{
+   TextView how=new TextView(this);how.setText("Tap the AI button, type in the address bar and press Go. Answers appear in a card next to the address bar.");how.setTextSize(14);how.setTextColor(Theme.sub);how.setPadding(dp(16),dp(8),dp(16),dp(8));items.addView(how);
+   LinearLayout cfg=new LinearLayout(this);cfg.setOrientation(LinearLayout.VERTICAL);items.addView(cfg);aiBuildConfig(cfg);
+   section(items,"CUSTOM INSTRUCTIONS");
+   TextView note=new TextView(this);note.setText("Added to every request, for example tone or things to avoid. They cannot override Orion's safety rules or your action permissions.");note.setTextSize(14);note.setTextColor(Theme.sub);note.setPadding(dp(16),dp(4),dp(16),dp(4));items.addView(note);
+   EditText custom=new EditText(this);custom.setHint("e.g. Be friendly and brief. Never share personal details.");custom.setText(prefs.getString("ai_custom",""));custom.setTextColor(Theme.text);custom.setHintTextColor(Theme.sub);custom.setMinLines(3);custom.setGravity(Gravity.TOP);custom.setBackground(round(Theme.panel,12));custom.setPadding(dp(14),dp(10),dp(14),dp(10));
+   custom.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1500)});
+   LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.setMargins(dp(8),dp(8),dp(8),dp(4));items.addView(custom,tp);
+   Button saveCustom=new Button(this);saveCustom.setAllCaps(false);saveCustom.setText("Save instructions");
+   saveCustom.setOnClickListener(v->{prefs.edit().putString("ai_custom",custom.getText().toString().trim()).apply();custom.clearFocus();Toast.makeText(this,"Instructions saved",Toast.LENGTH_SHORT).show();});
+   items.addView(saveCustom,new LinearLayout.LayoutParams(-1,dp(48)));
+   section(items,"CONVERSATION");
+   settingRow(items,"Clear conversation","Forget the current conversation on this phone",()->{assistant.clear();Toast.makeText(this,"Conversation cleared",Toast.LENGTH_SHORT).show();});
+   section(items,"PRIVACY");
+   TextView guidance=new TextView(this);guidance.setText("The assistant runs on this phone and talks directly to the provider you choose, using your own API key. Nothing goes through an Orion server. Your request, your custom instructions, and any page text, tab titles or URLs you approve are sent to that provider under your account's terms. It never runs in Incognito.");
+   guidance.setTextSize(15);guidance.setTextColor(Theme.text);guidance.setPadding(dp(16),dp(12),dp(16),dp(16));items.addView(guidance);
+  });
  }
  AiFab aiFab;
  Dialog aiPanel;
@@ -383,7 +373,7 @@ public class MainActivity extends Activity {
   String key=OrionAssistant.loadKey(prefs,p);
   if(key==null){Toast.makeText(this,"Add your API key first",Toast.LENGTH_LONG).show();return;}
   if(task.isEmpty()||assistant.running())return;
-  Runnable go=()->{if(started!=null)started.run();if(aiPanel==null||!aiPanel.isShowing())aiChatPanel();assistant.start(p,aiModelFor(p),key,task);updateAiBanner();};
+  Runnable go=()->{if(started!=null)started.run();if(aiPanel==null||!aiPanel.isShowing())aiChatPanel();assistant.custom=prefs.getString("ai_custom","");assistant.start(p,aiModelFor(p),key,task);updateAiBanner();};
   if(prefs.getBoolean("ai_consent_"+p,false)){go.run();return;}
   new AlertDialog.Builder(this).setTitle("Send data to "+name+"?").setMessage("Your task and any page content you approve will be sent to "+name+" using your API key and your account\'s terms. Orion never sees your key or data.").setNegativeButton("Cancel",null).setPositiveButton("I understand",(d,i)->{prefs.edit().putBoolean("ai_consent_"+p,true).apply();go.run();}).show();
  }
@@ -480,7 +470,7 @@ public class MainActivity extends Activity {
   if(aiPanel!=null&&aiPanel.isShowing())return;
   Dialog d=new Dialog(this,android.R.style.Theme_Material_Dialog_NoActionBar);
   aiPanel=d;
-  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(14),dp(8),dp(14),dp(8));page.setBackground(round(0xf5171d28,16));
+  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(14),dp(8),dp(14),dp(8));GradientDrawable cardBg=round(Theme.bg,16);cardBg.setStroke(dp(1),Theme.panel);page.setBackground(cardBg);
   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
   TextView title=new TextView(this);title.setTextSize(14);title.setTextColor(Theme.sub);
   String pp=getPreferences(0).getString("ai_provider",OrionAssistant.ANTHROPIC);title.setText(OrionAssistant.providerName(pp)+" · "+aiModelFor(pp));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1681,8 +1671,10 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(8),dp(8),dp(8),dp(28));
   scroll.addView(panel);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   fill.accept(panel);
+  fitInsets(page);
   dialog.setContentView(page);dialog.show();
  }
+ void fitInsets(View page){page.setOnApplyWindowInsetsListener((v,in)->{int t,bt;if(Build.VERSION.SDK_INT>=30){Insets sb=in.getInsets(WindowInsets.Type.systemBars());t=sb.top;bt=Math.max(sb.bottom,in.getInsets(WindowInsets.Type.ime()).bottom);}else{t=in.getSystemWindowInsetTop();bt=in.getSystemWindowInsetBottom();}v.setPadding(v.getPaddingLeft(),t,v.getPaddingRight(),bt);return in;});}
  void shieldsSettings(){subPage("Orion Shields & privacy",panel->{
   section(panel,"SHIELDS (NORMAL TABS)");
   toggle(panel,"Upgrade connections to HTTPS","https_upgrade",true);
