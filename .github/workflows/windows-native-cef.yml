@@ -111,6 +111,15 @@ jobs:
           s=re.sub(r'\s*<None Include="[^"]*OrionEngineWK\.dll">.*?</None>','',s,flags=re.S)
           s=re.sub(r'\s*<None Include="[^"]*WebKitWebProcess\.exe[^"]*">.*?</None>','',s,flags=re.S)
           s=re.sub(r'\s*<None Include="\$\(VcpkgBinDir\)\\\*\.(dll|pdb)">.*?</None>','',s,flags=re.S)
+          s=re.sub(r'\s*<None Include="[^"]*orion-api-test\.(crx|xpi)[^"]*">.*?</None>','',s,flags=re.S)
+          import os
+          vb=os.path.join('vcpkg_installed','x64-windows','bin')
+          def keep(m):
+              parts=[x for x in m.group(1).split(';') if not (x.startswith('$(VcpkgBinDir)\\') and '$(' not in x[len('$(VcpkgBinDir)\\'):] and not os.path.exists(os.path.join(vb,x[len('$(VcpkgBinDir)\\'):])))]
+              dropped=set(m.group(1).split(';'))-set(parts)
+              if dropped: print('dropping missing',sorted(dropped))
+              return '<None Include="'+';'.join(parts)+'"'
+          s=re.sub(r'<None Include="([^"]*\$\(VcpkgBinDir\)[^"]*)"',keep,s)
           open(p,'w',encoding='utf-8').write(s)
           print('OrionEngineWK' in s, 'WebKitWebProcess' in s)
       - name: Publish Orion.exe (self-contained, Blink engine)
