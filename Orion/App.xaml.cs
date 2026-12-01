@@ -63,6 +63,15 @@ namespace Orion
                 OrionBackend.LogWarning($"Unknown browser engine '{requested}' — using '{DefaultBrowserEngine}'");
                 requested = DefaultBrowserEngine;
             }
+            // CEF-only builds (no WebKit port) ship engines\blink only. A webkit
+            // profile there has no WebKit data to lose, so run it on Blink.
+            if (requested == "webkit"
+                && !System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "engines", "webkit", "OrionEngineWK.dll"))
+                && System.IO.File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "engines", "blink", "OrionEngineB.dll")))
+            {
+                OrionBackend.LogWarning("WebKit engine not bundled — using Blink");
+                requested = "blink";
+            }
             try
             {
                 OrionBackend.LoadBrowserEngine(requested);

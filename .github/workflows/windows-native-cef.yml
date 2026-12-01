@@ -4,7 +4,7 @@ on:
     branches: [claude/desktop-builds]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   native:
     runs-on: windows-latest
@@ -102,3 +102,48 @@ jobs:
           msbuild OrionBackend\OrionEngineB.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:SolutionDir=%CD%\ /p:BuildProjectReferences=false /p:PreBuildEventUseInBuild=false /v:m
           if errorlevel 1 exit /b 1
           dir x64\Release
+      - name: Drop the WebKit engine from the app project (CEF-only build)
+        shell: python
+        run: |
+          import re
+          p='Orion/Orion.csproj';s=open(p,encoding='utf-8').read()
+          s=re.sub(r'\s*<ProjectReference Include="\.\.\\OrionBackend\\OrionEngineWK\.vcxproj">.*?</ProjectReference>','',s,flags=re.S)
+          s=re.sub(r'\s*<None Include="[^"]*OrionEngineWK\.dll">.*?</None>','',s,flags=re.S)
+          s=re.sub(r'\s*<None Include="[^"]*WebKitWebProcess\.exe[^"]*">.*?</None>','',s,flags=re.S)
+          s=re.sub(r'\s*<None Include="\$\(VcpkgBinDir\)\\\*\.(dll|pdb)">.*?</None>','',s,flags=re.S)
+          open(p,'w',encoding='utf-8').write(s)
+          print('OrionEngineWK' in s, 'WebKitWebProcess' in s)
+      - name: Publish Orion.exe (self-contained, Blink engine)
+        shell: cmd
+        run: |
+          msbuild Orion\Orion.csproj /t:Restore /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 /v:m
+          if errorlevel 1 exit /b 1
+          msbuild Orion\Orion.csproj /t:Publish /p:Configuration=Release /p:Platform=x64 /p:SelfContained=true /p:RuntimeIdentifier=win-x64 /p:BuildProjectReferences=false /p:SolutionDir=%CD%\ /v:m
+          if errorlevel 1 exit /b 1
+      - name: Package zip
+        shell: pwsh
+        run: |
+          $ver = (Get-Content VERSION -Raw).Trim()
+          $src = Get-ChildItem -Recurse -Directory Orion\bin | Where-Object { $_.FullName -match 'publish$' } | Select-Object -First 1
+          if (-not $src) { Write-Error 'publish folder not found'; exit 1 }
+          if (-not (Test-Path (Join-Path $src.FullName 'Orion.exe'))) { Write-Error 'Orion.exe missing'; exit 1 }
+          if (-not (Test-Path (Join-Path $src.FullName 'engines\blink\OrionEngineB.dll'))) { Write-Error 'Blink engine missing'; exit 1 }
+          $out = "OrionX-Windows-x64-test"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item -Recurse "$($src.FullName)\*" $out
+          Set-Content "$out\README-TEST.txt" "OrionX Windows test build $ver (run $env:GITHUB_RUN_NUMBER, commit $env:GITHUB_SHA). Blink (CEF) engine only; WebKit is not included. Unsigned: Windows SmartScreen will warn. Unzip and run Orion.exe."
+          Compress-Archive -Path "$out\*" -DestinationPath "$out.zip" -CompressionLevel Optimal
+          Get-Item "$out.zip" | Format-List Name,Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrionX-Windows-x64-test
+          path: OrionX-Windows-x64-test.zip
+          retention-days: 14
+      - name: Publish test release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view windows-claude-test >/dev/null 2>&1 || gh release create windows-claude-test --prerelease --title "OrionX Windows test (Claude)" --notes "Unsigned test build." --target "$GITHUB_SHA"
+          gh release upload windows-claude-test OrionX-Windows-x64-test.zip --clobber
+          gh release edit windows-claude-test --notes "Unsigned x64 test build, Blink (CEF) engine only. Run ${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA}. Unzip and run Orion.exe; SmartScreen will warn because it is unsigned."
