@@ -51,6 +51,7 @@ final class UpdateChecker {
  }
 
  // Four parallel ranged connections to the final (already redirect-checked) host; null = not supported, caller falls back to one stream.
+ static volatile ParallelDownload.State shown;
  static File segmented(Context app,String start)throws Exception{
   HttpURLConnection h=open(start);String fin=h.getURL().toString();h.disconnect();
   if(!trusted(fin))throw new IOException("Untrusted download address");
@@ -65,6 +66,8 @@ final class UpdateChecker {
    total=Long.parseLong(cr.substring(cr.indexOf('/')+1));
   }finally{p.disconnect();}
   if(total<262144||total>268435456L)return null;
+  final ParallelDownload.State st=shown;if(st!=null){st.total=total;st.status="Downloading update (4 connections)";}
+  final long began=android.os.SystemClock.elapsedRealtime();
   final File file=File.createTempFile("orion-update-",".part",app.getCacheDir());
   try(RandomAccessFile r=new RandomAccessFile(file,"rw")){r.setLength(total);}
   final int N=4;final java.util.concurrent.atomic.AtomicLong got=new java.util.concurrent.atomic.AtomicLong();
@@ -72,7 +75,7 @@ final class UpdateChecker {
   try{
    java.util.ArrayList<java.util.concurrent.Future<Void>> jobs=new java.util.ArrayList<>();
    for(int i=0;i<N;i++){
-    final long from=total*i/N,to=total*(i+1)/N-1;
+    final int seg=i;    final long from=total*i/N,to=total*(i+1)/N-1;
     jobs.add(pool.submit(()->{
      HttpURLConnection c=(HttpURLConnection)new URL(fin).openConnection();
      c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(30000);
@@ -81,7 +84,7 @@ final class UpdateChecker {
       if(c.getResponseCode()!=206)throw new IOException("Range refused");
       try(InputStream in=c.getInputStream();RandomAccessFile r=new RandomAccessFile(file,"rw")){
        r.seek(from);long left=to-from+1;byte[] buf=new byte[65536];
-       while(left>0){int n=in.read(buf,0,(int)Math.min(left,buf.length));if(n<0)throw new IOException("Short range");r.write(buf,0,n);left-=n;
+       while(left>0){if(st!=null&&st.cancelled.get())throw new IOException("Cancelled");int n=in.read(buf,0,(int)Math.min(left,buf.length));if(n<0)throw new IOException("Short range");r.write(buf,0,n);left-=n;if(st!=null){st.done.addAndGet(n);st.segmentBytes.addAndGet(seg,n);st.bytesPerSecond=st.done.get()*1000.0/Math.max(1,android.os.SystemClock.elapsedRealtime()-began);}
         long g=got.addAndGet(n);status("Downloading update (4 connections) · "+(int)(g*100/total)+"%",false);}
       }
      }finally{c.disconnect();}
@@ -131,6 +134,7 @@ final class UpdateChecker {
  static void install(Context ctx,Info info){
   if(!busy.compareAndSet(false,true))return;
   final Context app=ctx.getApplicationContext();
+  if(!ParallelDownload.busy.get()){shown=new ParallelDownload.State("OrionX update · build "+info.versionCode,info.apkUrl);ParallelDownload.state=shown;}else shown=null;
   DownloadService.begin(app);
   new Thread(()->{try{installBody(app,info);}finally{DownloadService.end(app);}},"orion-update-install").start();
  }
@@ -142,6 +146,7 @@ final class UpdateChecker {
     if(!expected.matches("[0-9a-f]{64}"))throw new IOException("Checksum file invalid");
     PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
     params.setAppPackageName(app.getPackageName());
+    if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
     int id=installer.createSession(params);session=installer.openSession(id);
     MessageDigest digest=MessageDigest.getInstance("SHA-256");
     File part=null;
@@ -166,17 +171,20 @@ final class UpdateChecker {
          }finally{c.disconnect();}
      
     }
+    {ParallelDownload.State st=shown;if(st!=null)st.status="Verifying checksum";}
     if(!hex(digest.digest()).equals(expected))throw new IOException("Checksum mismatch, download discarded");
     Intent callback=new Intent(app,UpdateReceiver.class);callback.setPackage(app.getPackageName());
     int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
     PendingIntent pending=PendingIntent.getBroadcast(app,id,callback,flags);
     status("Verified · confirm the install when Android asks",false);
+    {ParallelDownload.State st=shown;if(st!=null){st.status="Verified · installing";st.success=true;st.finished=true;}}
     session.commit(pending.getIntentSender());session.close();session=null;
     busy.set(false);
    }catch(Exception e){
     if(session!=null){try{session.abandon();}catch(Exception ignored){}}
     busy.set(false);
     status("Update failed: "+e.getMessage()+" · tap to retry",true);
+    {ParallelDownload.State st=shown;if(st!=null){st.status=st.cancelled.get()?"Cancelled":"Update failed: "+e.getMessage();st.error=String.valueOf(e.getMessage());st.cancelled.set(true);st.finished=true;}}
    }
    }
  }

@@ -43,6 +43,19 @@ final class ParallelDownload {
   }catch(Exception e){transfer.status="Automatic fallback failed · retry manually";transfer.error=e.getClass().getSimpleName();}
  }
  static State snapshot(){return state;}
+ // MediaStore renames duplicates to "file.apk (1)", which breaks the extension. Keep it as "file (1).apk".
+ static void fixName(Context c,android.net.Uri uri,String wanted){
+  try(android.database.Cursor cur=c.getContentResolver().query(uri,new String[]{MediaStore.Downloads.DISPLAY_NAME},null,null,null)){
+   if(cur==null||!cur.moveToFirst())return;String got=cur.getString(0);if(got==null||got.equals(wanted))return;
+   int dot=wanted.lastIndexOf('.');if(dot<=0)return;String base=wanted.substring(0,dot),ext=wanted.substring(dot);
+   if(got.endsWith(ext))return;
+   java.util.regex.Matcher m=java.util.regex.Pattern.compile("\\((\\d+)\\)$").matcher(got);String n=m.find()?m.group(1):"1";
+   for(int k=Integer.parseInt(n);k<Integer.parseInt(n)+50;k++){
+    ContentValues v=new ContentValues();v.put(MediaStore.Downloads.DISPLAY_NAME,base+" ("+k+")"+ext);
+    try{if(c.getContentResolver().update(uri,v,null,null)>0)return;}catch(Exception ignored){}
+   }
+  }catch(Exception ignored){}
+ }
  static String mimeFor(String name){
   String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(name.replace(' ','_'));
   if(ext!=null&&ext.equalsIgnoreCase("apk"))return "application/vnd.android.package-archive";
@@ -123,7 +136,7 @@ final class ParallelDownload {
      if(out==null)throw new IOException("Cannot open output");byte[] buf=new byte[65536];int n;
      while((n=in.read(buf))!=-1){if(transfer.cancelled.get())throw new IOException("Cancelled");out.write(buf,0,n);}
     }
-    values.clear();values.put(MediaStore.Downloads.IS_PENDING,0);app.getContentResolver().update(output,values,null,null);success=true;transfer.output=output;remember(app,output,name);
+    values.clear();values.put(MediaStore.Downloads.IS_PENDING,0);app.getContentResolver().update(output,values,null,null);fixName(app,output,name);success=true;transfer.output=output;remember(app,output,name);
    }catch(Exception e){
     transfer.error=e.getClass().getSimpleName()+": "+(e.getMessage()==null?"transfer interrupted":e.getMessage());
     if(output!=null)app.getContentResolver().delete(output,null,null);

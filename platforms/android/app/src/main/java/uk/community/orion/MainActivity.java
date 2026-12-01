@@ -976,7 +976,7 @@ public class MainActivity extends Activity {
    new AlertDialog.Builder(this).setTitle("Allow Orion to install updates").setMessage("Android needs your permission for Orion to install its own updates. Enable it on the next screen, then come back and tap the update banner again.").setNegativeButton("Cancel",null).setPositiveButton("Open settings",(d,i)->startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())))).show();
    return;
   }
-  new AlertDialog.Builder(this).setTitle("Install update?").setMessage("Download build "+info.versionCode+" from the Orion GitHub releases (github.com/2E0LXY/orion-windows), check its SHA-256 checksum, then ask Android to install it. Orion restarts after the install.").setNegativeButton("Later",null).setPositiveButton("Download and install",(d,i)->{UpdateChecker.statusText=null;UpdateChecker.install(getApplicationContext(),info);}).show();
+  new AlertDialog.Builder(this).setTitle("Install update?").setMessage("Download build "+info.versionCode+" from the OrionX GitHub releases (github.com/2E0LXY/orion-windows) using 4 connections, check its SHA-256 checksum, then install it. Progress shows in Downloads. OrionX restarts after the install.").setNegativeButton("Later",null).setPositiveButton("Download and install",(d,i)->{UpdateChecker.statusText=null;askNotifications();UpdateChecker.install(getApplicationContext(),info);showDownloadPanel();}).show();
  }
  String geckoStateJson=null,restoringGeckoState=null;
  final Map<WebView,org.json.JSONObject> lazyTabs=new IdentityHashMap<>();
