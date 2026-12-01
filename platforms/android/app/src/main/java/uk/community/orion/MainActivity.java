@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
  getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
  content=new FrameLayout(this);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
  updateBanner=new TextView(this);updateBanner.setTextSize(14);updateBanner.setTextColor(0xff0b1220);updateBanner.setBackgroundColor(Theme.accent);updateBanner.setGravity(Gravity.CENTER);updateBanner.setMinHeight(dp(48));updateBanner.setPadding(dp(12),dp(8),dp(12),dp(8));updateBanner.setVisibility(View.GONE);updateBanner.setOnClickListener(v->installUpdate());root.addView(updateBanner,new LinearLayout.LayoutParams(-1,-2));
- UpdateChecker.listener=(text,finished)->runOnUiThread(()->{if(isDestroyed())return;showUpdateBanner(text);
+ UpdateChecker.listener=(text,finished)->runOnUiThread(()->{if(isDestroyed())return;showUpdateBanner(text);launchPendingInstall();
   if(finished&&text.startsWith("Update installed")){UpdateChecker.available=null;updateBanner.postDelayed(()->{if(UpdateChecker.available==null)updateBanner.setVisibility(View.GONE);UpdateChecker.statusText=null;},3000);}});
  updateBanner.setOnLongClickListener(v->{if(!UpdateChecker.busy.get()){updateBanner.setVisibility(View.GONE);UpdateChecker.statusText=null;}return true;});
 
@@ -280,7 +280,7 @@ public class MainActivity extends Activity {
  updateAiFab();
  }
  boolean aiInForeground=false;
- @Override protected void onResume(){super.onResume();updateAiFab();
+ @Override protected void onResume(){super.onResume();resumedNow=true;launchPendingInstall();updateAiFab();
   if(!geckoActive&&selected>=0&&selected<tabs.size())tabs.get(selected).onResume();
   if(needUnlock&&geckoActive&&geckoIncognito){needUnlock=false;android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);if(km!=null&&km.isDeviceSecure()){if(geckoView!=null)geckoView.setVisibility(View.INVISIBLE);startActivityForResult(km.createConfirmDeviceCredentialIntent("Orion","Unlock private tabs"),7711);}}
   try{UpdateChecker.Info av=UpdateChecker.available;if(av!=null&&UpdateChecker.installedCode(this)>=av.versionCode){UpdateChecker.available=null;UpdateChecker.statusText=null;updateBanner.setVisibility(View.GONE);}}catch(Exception ignored){}}
@@ -969,7 +969,13 @@ public class MainActivity extends Activity {
    else if(manual)Toast.makeText(this,error==null?"Orion is up to date":"Update check failed: "+error,Toast.LENGTH_LONG).show();
   }));
  }
- void installUpdate(){
+ void launchPendingInstall(){
+  Intent c=UpdateChecker.pendingConfirm;if(c==null||isFinishing()||isDestroyed()||!resumedNow)return;
+  UpdateChecker.pendingConfirm=null;
+  try{startActivity(c);}catch(Exception e){UpdateChecker.pendingConfirm=c;Toast.makeText(this,"Could not open the installer: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+ }
+ boolean resumedNow=false;
+ void installUpdate(){if(UpdateChecker.pendingConfirm!=null){launchPendingInstall();return;}
   UpdateChecker.Info info=UpdateChecker.available;
   if(info==null||UpdateChecker.busy.get())return;
   if(!getPackageManager().canRequestPackageInstalls()){
@@ -2041,7 +2047,7 @@ public class MainActivity extends Activity {
  void clearBrowsingData(){new AlertDialog.Builder(this).setTitle("Clear browsing data?").setMessage("Clear normal WebView cookies, site storage, cache and tab history, plus Orion recent URL history. GeckoView data may require separate clearing. This may sign you out. Bookmarks are retained.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,i)->{WebStorage.getInstance().deleteAllData();getPreferences(0).edit().remove("recent_history").apply();clearSavedSession();for(WebView w:tabs){w.clearCache(true);w.clearHistory();w.clearFormData();}CookieManager cookies=CookieManager.getInstance();cookies.removeAllCookies(removed->{cookies.flush();if(!isFinishing()&&!isDestroyed())Toast.makeText(this,"Normal WebView cookies, site data and Orion recent history cleared",Toast.LENGTH_LONG).show();});}).show();}
  @Override public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);refreshTabletTabs();if(aiFab!=null)aiFab.post(()->{View p=(View)aiFab.getParent();if(p==null)return;aiFab.setX(Math.max(0,Math.min(aiFab.getX(),p.getWidth()-aiFab.getWidth())));aiFab.setY(Math.max(0,Math.min(aiFab.getY(),p.getHeight()-aiFab.getHeight())));keepFabClear();});}
  @Override public void onBackPressed(){if(fullView!=null){exitWebFullscreen();return;}if(geckoFull&&geckoSession!=null){geckoSession.exitFullScreen();return;}if(address.hasFocus()){address.clearFocus();return;}if(geckoActive){if(geckoCanGoBack)geckoGoBack();else closeGecko();return;}if(selected>=0&&current().canGoBack()){current().goBack();return;}super.onBackPressed();}
- @Override protected void onPause(){flushSession();if(!geckoActive&&selected>=0&&selected<tabs.size()&&!getPreferences(0).getBoolean("bg_play",true))tabs.get(selected).onPause();super.onPause();}
+ @Override protected void onPause(){resumedNow=false;flushSession();if(!geckoActive&&selected>=0&&selected<tabs.size()&&!getPreferences(0).getBoolean("bg_play",true))tabs.get(selected).onPause();super.onPause();}
  @Override protected void onStop(){flushSession();aiInForeground=false;if(geckoActive&&geckoIncognito&&getPreferences(0).getBoolean("lock_private",false))needUnlock=true;super.onStop();}
  @Override protected void onDestroy(){if(isFinishing()&&getPreferences(0).getBoolean("clear_on_exit",false))clearNormalDataNow();if(assistant!=null)assistant.stop();UpdateChecker.listener=null;flushSession();sessionClosed=true;sessionHandler.removeCallbacks(sessionWriter);homeHandler.removeCallbacks(openHomeAfterTap);if(geckoActive)closeGecko();hideHome();content.removeAllViews();homeTabs.clear();if(getPreferences(0).getBoolean("zero_cache",false))clearResourceCaches(false);for(WebView w:tabs)w.destroy();super.onDestroy();}
 }

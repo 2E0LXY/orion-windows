@@ -25,6 +25,7 @@ final class UpdateChecker {
  static volatile Info available;
  static volatile String statusText;
  static volatile Listener listener;
+ static volatile Intent pendingConfirm;
 
  static void status(String text,boolean finished){statusText=text;Listener l=listener;if(l!=null)l.onStatus(text,finished);}
 

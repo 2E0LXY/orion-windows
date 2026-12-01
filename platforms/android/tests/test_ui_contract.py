@@ -398,7 +398,7 @@ class OrionRecoveryContract(unittest.TestCase):
 
     def test_session_writes_are_debounced_and_flushed_on_lifecycle(self):
         self.assertIn("void saveSession(){if(sessionClosed)return;sessionHandler.removeCallbacks(sessionWriter);sessionHandler.postDelayed(sessionWriter,1000);}", SOURCE)
-        for hook in ("onPause(){flushSession();", "onStop(){flushSession();", "flushSession();sessionClosed=true;"):
+        for hook in ("onPause(){resumedNow=false;flushSession();", "onStop(){flushSession();", "flushSession();sessionClosed=true;"):
             self.assertIn(hook, SOURCE)
 
     def test_session_never_serialises_private_gecko_and_has_total_history_budget(self):
