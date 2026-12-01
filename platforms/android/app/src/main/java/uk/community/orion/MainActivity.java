@@ -113,6 +113,138 @@ public class MainActivity extends Activity {
   try{String mime=seg.get(1).toLowerCase(java.util.Locale.ROOT).endsWith(".xhtml")?"application/xhtml+xml":"text/html";return new WebResourceResponse(mime,"UTF-8",new java.io.FileInputStream(f));}
   catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new java.io.ByteArrayInputStream("This local file is no longer available. Open it again from your file manager.".getBytes()));}
  }
+ // ---- Browser basics: uploads, fullscreen, context menu, external apps, auth, crash recovery ----
+ ValueCallback<Uri[]> fileCallback;
+ org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt geckoFilePrompt;org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> geckoFileResult;
+ View fullView;WebChromeClient.CustomViewCallback fullCallback;boolean geckoFull;
+ final ArrayList<String> closedTabs=new ArrayList<>();
+ static final int FILE_REQUEST=7720,GECKO_FILE_REQUEST=7721;
+ Intent pickIntent(String[] mimes,boolean multiple){
+  Intent i=new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
+  java.util.ArrayList<String> m=new java.util.ArrayList<>();
+  if(mimes!=null)for(String t:mimes){if(t==null)continue;for(String p:t.split(",")){p=p.trim();if(p.isEmpty())continue;if(p.startsWith(".")){String g=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(p.substring(1).toLowerCase(Locale.ROOT));if(g!=null)m.add(g);}else m.add(p);}}
+  if(m.size()==1)i.setType(m.get(0));else{i.setType("*/*");if(m.size()>1)i.putExtra(Intent.EXTRA_MIME_TYPES,m.toArray(new String[0]));}
+  if(multiple)i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+  return Intent.createChooser(i,"Choose file");
+ }
+ static Uri[] pickedUris(int result,Intent data){
+  if(result!=RESULT_OK||data==null)return null;
+  if(data.getClipData()!=null){ClipData c=data.getClipData();Uri[] u=new Uri[c.getItemCount()];for(int k=0;k<u.length;k++)u[k]=c.getItemAt(k).getUri();return u;}
+  return data.getData()==null?null:new Uri[]{data.getData()};
+ }
+ boolean webFileChooser(ValueCallback<Uri[]> cb,WebChromeClient.FileChooserParams params){
+  if(fileCallback!=null)fileCallback.onReceiveValue(null);
+  fileCallback=cb;
+  try{startActivityForResult(pickIntent(params.getAcceptTypes(),params.getMode()==WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE),FILE_REQUEST);}
+  catch(Exception e){fileCallback=null;cb.onReceiveValue(null);Toast.makeText(this,"No file picker available",Toast.LENGTH_LONG).show();}
+  return true;
+ }
+ void hideSystemBars(boolean hide){
+  if(Build.VERSION.SDK_INT>=30){WindowInsetsController c=getWindow().getInsetsController();if(c==null)return;if(hide){c.hide(WindowInsets.Type.systemBars());c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}else c.show(WindowInsets.Type.systemBars());}
+  else getWindow().getDecorView().setSystemUiVisibility(hide?(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY):0);
+ }
+ void enterWebFullscreen(View v,WebChromeClient.CustomViewCallback cb){
+  if(fullView!=null){cb.onCustomViewHidden();return;}
+  fullView=v;fullCallback=cb;v.setBackgroundColor(0xff000000);
+  ((FrameLayout)getWindow().getDecorView()).addView(v,new FrameLayout.LayoutParams(-1,-1));
+  hideSystemBars(true);
+ }
+ void exitWebFullscreen(){
+  if(fullView==null)return;
+  ((FrameLayout)getWindow().getDecorView()).removeView(fullView);fullView=null;
+  hideSystemBars(false);
+  WebChromeClient.CustomViewCallback cb=fullCallback;fullCallback=null;if(cb!=null)cb.onCustomViewHidden();
+ }
+ void geckoFullscreen(boolean full){
+  geckoFull=full;int vis=full?View.GONE:View.VISIBLE;
+  ((View)address.getParent()).setVisibility(vis);navigation.setVisibility(vis);
+  if(full){urlTools.setVisibility(View.GONE);progress.setVisibility(View.GONE);if(aiFab!=null)aiFab.setVisibility(View.GONE);}else updateAiFab();
+  hideSystemBars(full);
+ }
+ void copyText(String label,String text){((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(label,text));Toast.makeText(this,"Copied",Toast.LENGTH_SHORT).show();}
+ void shareText(String text){try{startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Share link"));}catch(Exception ignored){}}
+ void openInNewTab(String url){if(!allowed(url))return;newTab();navigate(url);}
+ void linkMenu(String link,String image,boolean privateSession){
+  java.util.ArrayList<String> labels=new java.util.ArrayList<>();java.util.ArrayList<Runnable> acts=new java.util.ArrayList<>();
+  if(link!=null&&allowed(link)){
+   if(!privateSession){labels.add("Open in new tab");acts.add(()->openInNewTab(link));}
+   else{labels.add("Open link");acts.add(()->{if(geckoSession!=null)geckoSession.loadUri(link);});}
+   labels.add("Copy link");acts.add(()->copyText("Link",link));
+   labels.add("Share link");acts.add(()->shareText(link));
+   if(!privateSession){labels.add("Download link");acts.add(()->downloadPage(link,null,null));}
+  }
+  if(image!=null&&allowed(image)){
+   if(!privateSession){labels.add("Open image in new tab");acts.add(()->openInNewTab(image));}
+   labels.add("Download image");acts.add(()->downloadPage(image,null,null));
+   labels.add("Copy image address");acts.add(()->copyText("Image",image));
+  }
+  if(labels.isEmpty())return;
+  String title=link!=null?link:image;if(title.length()>90)title=title.substring(0,90)+"…";
+  new AlertDialog.Builder(this).setTitle(title).setItems(labels.toArray(new String[0]),(d,i)->acts.get(i).run()).show();
+ }
+ boolean webLongPress(WebView w){
+  WebView.HitTestResult h=w.getHitTestResult();if(h==null)return false;int t=h.getType();String extra=h.getExtra();
+  if(t==WebView.HitTestResult.SRC_ANCHOR_TYPE){linkMenu(extra,null,false);return true;}
+  if(t==WebView.HitTestResult.IMAGE_TYPE){linkMenu(null,extra,false);return true;}
+  if(t==WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE){
+   Handler hd=new Handler(Looper.getMainLooper(),m->{String href=m.getData().getString("url");linkMenu(href,extra,false);return true;});
+   w.requestFocusNodeHref(hd.obtainMessage());return true;
+  }
+  return false;
+ }
+ // Hands non-web links (mailto:, tel:, sms:, geo:, intent://, app links) to another app after asking.
+ void openExternalApp(String url){
+  Uri u=Uri.parse(url);String sc=u.getScheme()==null?"":u.getScheme().toLowerCase(Locale.ROOT);
+  if(sc.isEmpty()||sc.equals("javascript")||sc.equals("file")||sc.equals("content")||sc.equals("data")||sc.equals("blob")||sc.equals("about")||sc.equals("chrome"))return;
+  Intent i;String fallback=null;
+  try{
+   if(sc.equals("intent")){i=Intent.parseUri(url,Intent.URI_INTENT_SCHEME);i.setComponent(null);i.setSelector(null);fallback=i.getStringExtra("browser_fallback_url");}
+   else i=new Intent(Intent.ACTION_VIEW,u);
+  }catch(Exception e){return;}
+  i.addCategory(Intent.CATEGORY_BROWSABLE);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+  final Intent target=i;final String fb=fallback;
+  String what=sc.equals("mailto")?"Send an email":sc.equals("tel")?"Call "+u.getSchemeSpecificPart():sc.equals("sms")||sc.equals("smsto")?"Send a text":sc.equals("geo")?"Open in maps":"Open in another app";
+  new AlertDialog.Builder(this).setTitle(what+"?").setMessage(url.length()>160?url.substring(0,160)+"…":url).setNegativeButton("Cancel",null).setPositiveButton("Open",(d,w)->{
+   try{startActivity(target);}
+   catch(Exception e){if(fb!=null&&allowed(fb))navigate(fb);else Toast.makeText(this,"No app installed to open this link",Toast.LENGTH_LONG).show();}
+  }).show();
+ }
+ void httpAuth(String host,String realm,java.util.function.BiConsumer<String,String> ok,Runnable cancel){
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(20),dp(8),dp(20),0);
+  EditText user=new EditText(this);user.setHint("Username");user.setSingleLine(true);box.addView(user);
+  EditText pass=new EditText(this);pass.setHint("Password");pass.setSingleLine(true);pass.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);box.addView(pass);
+  new AlertDialog.Builder(this).setTitle("Sign in").setMessage(host+(realm==null||realm.isEmpty()?"":"\n"+realm)).setView(box).setCancelable(false)
+   .setNegativeButton("Cancel",(d,w)->cancel.run()).setPositiveButton("Sign in",(d,w)->ok.accept(user.getText().toString(),pass.getText().toString())).show();
+ }
+ boolean recoverRenderer(WebView v){
+  int i=tabs.indexOf(v);String url=v.getUrl();
+  if(i>=0){if(v==current())content.removeAllViews();tabs.remove(i);if(i==selected)selected=-1;else if(i<selected)selected--;}
+  try{v.destroy();}catch(Exception ignored){}
+  Toast.makeText(this,"A page stopped responding and was reloaded",Toast.LENGTH_LONG).show();
+  newTab();if(url!=null&&allowed(url))navigate(url);
+  return true;
+ }
+ void rememberClosed(WebView w){String u=w==null?null:w.getUrl();if(u==null||!allowed(u))return;closedTabs.remove(u);closedTabs.add(0,u);while(closedTabs.size()>10)closedTabs.remove(closedTabs.size()-1);}
+ void geckoChoice(org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt p,org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> r){
+  java.util.ArrayList<org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt.Choice> flat=new java.util.ArrayList<>();
+  for(org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt.Choice c:p.choices){if(c.items!=null){for(org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt.Choice g:c.items)if(!g.separator)flat.add(g);}else if(!c.separator)flat.add(c);}
+  String[] labels=new String[flat.size()];boolean[] sel=new boolean[flat.size()];int cur=-1;
+  for(int k=0;k<labels.length;k++){labels[k]=flat.get(k).label;sel[k]=flat.get(k).selected;if(sel[k]&&cur<0)cur=k;}
+  AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(p.title==null||p.title.isEmpty()?"Choose":p.title).setOnCancelListener(d->r.complete(p.dismiss()));
+  if(p.type==org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt.Type.MULTIPLE){
+   b.setMultiChoiceItems(labels,sel,(d,k,c)->sel[k]=c).setPositiveButton("OK",(d,w)->{java.util.ArrayList<org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt.Choice> out=new java.util.ArrayList<>();for(int k=0;k<sel.length;k++)if(sel[k])out.add(flat.get(k));r.complete(p.confirm(out.toArray(new org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt.Choice[0])));}).setNegativeButton("Cancel",(d,w)->r.complete(p.dismiss()));
+  }else b.setSingleChoiceItems(labels,cur,(d,k)->{d.dismiss();if(flat.get(k).disabled)r.complete(p.dismiss());else r.complete(p.confirm(flat.get(k)));});
+  b.show();
+ }
+ org.mozilla.geckoview.GeckoSession.PromptDelegate geckoPrompts(){return new org.mozilla.geckoview.GeckoSession.PromptDelegate(){
+  @Override public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onAlertPrompt(org.mozilla.geckoview.GeckoSession s,org.mozilla.geckoview.GeckoSession.PromptDelegate.AlertPrompt p){org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> r=new org.mozilla.geckoview.GeckoResult<>();new AlertDialog.Builder(MainActivity.this).setTitle(p.title==null||p.title.isEmpty()?"Message from page":p.title).setMessage(p.message).setPositiveButton("OK",null).setOnDismissListener(d->r.complete(p.dismiss())).show();return r;}
+  @Override public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onButtonPrompt(org.mozilla.geckoview.GeckoSession s,org.mozilla.geckoview.GeckoSession.PromptDelegate.ButtonPrompt p){org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> r=new org.mozilla.geckoview.GeckoResult<>();new AlertDialog.Builder(MainActivity.this).setTitle(p.title==null||p.title.isEmpty()?"Confirm":p.title).setMessage(p.message).setCancelable(false).setNegativeButton("Cancel",(d,w)->r.complete(p.confirm(org.mozilla.geckoview.GeckoSession.PromptDelegate.ButtonPrompt.Type.NEGATIVE))).setPositiveButton("OK",(d,w)->r.complete(p.confirm(org.mozilla.geckoview.GeckoSession.PromptDelegate.ButtonPrompt.Type.POSITIVE))).show();return r;}
+  @Override public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onTextPrompt(org.mozilla.geckoview.GeckoSession s,org.mozilla.geckoview.GeckoSession.PromptDelegate.TextPrompt p){org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> r=new org.mozilla.geckoview.GeckoResult<>();EditText in=new EditText(MainActivity.this);in.setText(p.defaultValue);in.setSingleLine(true);new AlertDialog.Builder(MainActivity.this).setTitle(p.title==null||p.title.isEmpty()?"Page asks":p.title).setMessage(p.message).setView(in).setCancelable(false).setNegativeButton("Cancel",(d,w)->r.complete(p.dismiss())).setPositiveButton("OK",(d,w)->r.complete(p.confirm(in.getText().toString()))).show();return r;}
+  @Override public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onChoicePrompt(org.mozilla.geckoview.GeckoSession s,org.mozilla.geckoview.GeckoSession.PromptDelegate.ChoicePrompt p){org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> r=new org.mozilla.geckoview.GeckoResult<>();geckoChoice(p,r);return r;}
+  @Override public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onAuthPrompt(org.mozilla.geckoview.GeckoSession s,org.mozilla.geckoview.GeckoSession.PromptDelegate.AuthPrompt p){org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> r=new org.mozilla.geckoview.GeckoResult<>();httpAuth(p.authOptions!=null&&p.authOptions.uri!=null?Uri.parse(p.authOptions.uri).getHost():"Website",p.message,(u,pw)->r.complete(p.confirm(u,pw)),()->r.complete(p.dismiss()));return r;}
+  @Override public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> onFilePrompt(org.mozilla.geckoview.GeckoSession s,org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt p){org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> r=new org.mozilla.geckoview.GeckoResult<>();if(geckoFileResult!=null)geckoFileResult.complete(geckoFilePrompt.dismiss());geckoFilePrompt=p;geckoFileResult=r;
+   try{startActivityForResult(pickIntent(p.mimeTypes,p.type==org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt.Type.MULTIPLE),GECKO_FILE_REQUEST);}catch(Exception e){geckoFilePrompt=null;geckoFileResult=null;r.complete(p.dismiss());}return r;}
+ };}
  boolean isDefaultBrowser(){
   if(Build.VERSION.SDK_INT>=29){
    android.app.role.RoleManager roles=getSystemService(android.app.role.RoleManager.class);
@@ -647,7 +779,10 @@ public class MainActivity extends Activity {
    geckoSession.setPrintDelegate(geckoView.getPrintDelegate());
    final org.mozilla.geckoview.GeckoSession session=geckoSession;
    geckoAddress=initial==null?"":initial;
+   session.setPromptDelegate(geckoPrompts());
    session.setContentDelegate(new org.mozilla.geckoview.GeckoSession.ContentDelegate(){
+    @Override public void onFullScreen(org.mozilla.geckoview.GeckoSession src,boolean full){if(geckoSession==src)geckoFullscreen(full);}
+    @Override public void onContextMenu(org.mozilla.geckoview.GeckoSession src,int x,int y,org.mozilla.geckoview.GeckoSession.ContentDelegate.ContextElement el){if(geckoSession!=src||el==null)return;linkMenu(el.linkUri,el.type==org.mozilla.geckoview.GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE?el.srcUri:null,geckoIncognito);}
     @Override public void onExternalResponse(org.mozilla.geckoview.GeckoSession source,org.mozilla.geckoview.WebResponse response){
      if(geckoSession!=source||!geckoActive||response==null)return;
      String url=response.uri;
@@ -700,6 +835,16 @@ public class MainActivity extends Activity {
    });
 
    session.setNavigationDelegate(new org.mozilla.geckoview.GeckoSession.NavigationDelegate(){
+    @Override public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> onLoadRequest(org.mozilla.geckoview.GeckoSession sess,org.mozilla.geckoview.GeckoSession.NavigationDelegate.LoadRequest req){
+     String sc=Uri.parse(req.uri).getScheme();sc=sc==null?"":sc.toLowerCase(Locale.ROOT);
+     if(sc.equals("http")||sc.equals("https")||sc.equals("about")||sc.equals("data")||sc.equals("blob")||sc.equals("moz-extension")||sc.equals("resource"))return org.mozilla.geckoview.GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.ALLOW);
+     if(req.hasUserGesture||req.isDirectNavigation)runOnUiThread(()->openExternalApp(req.uri));
+     return org.mozilla.geckoview.GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.DENY);
+    }
+    @Override public org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession> onNewSession(org.mozilla.geckoview.GeckoSession sess,String uri){
+     if(allowed(uri))sess.loadUri(uri);
+     return null;
+    }
     @Override public void onLocationChange(org.mozilla.geckoview.GeckoSession sess,String url,java.util.List<org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission> permissions,Boolean hasUserGesture){
      if(geckoActive&&geckoSession==sess){geckoAddress=url;if(!geckoIncognito)recordVisit(url);if(!geckoIncognito)saveSession();if(!address.hasFocus())address.setText(allowed(url)?url:"");}
     }
@@ -1469,8 +1614,8 @@ public class MainActivity extends Activity {
   }else loadWebUrl(current(),url);
  }
  void newTab(){if(tabs.size()>=20){Toast.makeText(this,"20 tabs open. Close a tab first.",Toast.LENGTH_SHORT).show();return;}WebView w=new WebView(this);WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSafeBrowsingEnabled(true);CookieManager.getInstance().setAcceptThirdPartyCookies(w,false);
- w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){WebResourceResponse local=serveLocal(request.getUrl());if(local!=null)return local;if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString()))return true;if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:Theme.text);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
- w.setWebChromeClient(new WebChromeClient(){@Override public void onProgressChanged(WebView v,int p){if(selected>=0&&v==current()){progress.setProgress(p);progress.setVisibility(p<100?View.VISIBLE:View.INVISIBLE);}}@Override public void onPermissionRequest(PermissionRequest r){mediaPermission(w,r);}@Override public void onPermissionRequestCanceled(PermissionRequest r){if(pendingMedia==r)pendingMedia=null;}@Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback cb){locationPermission(w,origin,cb); }});
+ w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){WebResourceResponse local=serveLocal(request.getUrl());if(local!=null)return local;if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString())){if(r.isForMainFrame()&&v==current())openExternalApp(r.getUrl().toString());return true;}if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){return recoverRenderer(v);}@Override public void onReceivedHttpAuthRequest(WebView v,HttpAuthHandler h,String host,String realm){if(v!=current()){h.cancel();return;}httpAuth(host,realm,(u,p)->h.proceed(u,p),()->h.cancel());}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:Theme.text);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
+ w.setOnLongClickListener(v->webLongPress(w));w.setWebChromeClient(new WebChromeClient(){@Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams params){return webFileChooser(cb,params);}@Override public void onShowCustomView(View view,CustomViewCallback cb){enterWebFullscreen(view,cb);}@Override public void onHideCustomView(){exitWebFullscreen();}@Override public void onProgressChanged(WebView v,int p){if(selected>=0&&v==current()){progress.setProgress(p);progress.setVisibility(p<100?View.VISIBLE:View.INVISIBLE);}}@Override public void onPermissionRequest(PermissionRequest r){mediaPermission(w,r);}@Override public void onPermissionRequestCanceled(PermissionRequest r){if(pendingMedia==r)pendingMedia=null;}@Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback cb){locationPermission(w,origin,cb); }});
  w.setDownloadListener((url,ua,disposition,mime,length)->downloadPage(url,disposition,mime));applySettings(w);tabs.add(w);show(tabs.size()-1);home(w);saveSession();}
  PermissionRequest pendingMedia; WebView permissionTab; String[] mediaResources; GeolocationPermissions.Callback pendingLocation; String locationOrigin;
  boolean secureOrigin(WebView w,String origin){if(selected<0||w!=current()||origin==null)return false;Uri a=Uri.parse(origin),b=Uri.parse(w.getUrl()==null?"":w.getUrl());return "https".equalsIgnoreCase(a.getScheme())&&"https".equalsIgnoreCase(b.getScheme())&&a.getHost()!=null&&a.getHost().equalsIgnoreCase(b.getHost())&&(a.getPort()==-1?443:a.getPort())==(b.getPort()==-1?443:b.getPort());}
@@ -1480,7 +1625,7 @@ public class MainActivity extends Activity {
  void finishLocation(boolean allow){GeolocationPermissions.Callback cb=pendingLocation;pendingLocation=null;if(cb!=null)cb.invoke(locationOrigin,allow&&secureOrigin(permissionTab,locationOrigin),false);}
  @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){super.onRequestPermissionsResult(code,permissions,results);boolean ok=results.length>0;for(int result:results)ok&=result==android.content.pm.PackageManager.PERMISSION_GRANTED;if(code==HomeWeather.LOCATION_REQUEST){if(homeWeather!=null)homeWeather.onPermissionResult(ok);return;}if(code==41)finishMedia(ok);if(code==42)finishLocation(ok);if(code==43){org.mozilla.geckoview.GeckoSession.PermissionDelegate.Callback cb=geckoAndroidCallback;geckoAndroidCallback=null;if(cb!=null){if(ok&&geckoActive)cb.grant();else cb.reject();}}}
  void show(int i){if(geckoActive)closeGecko();if(selected>=0&&selected<tabs.size())tabs.get(selected).onPause();hideHome();content.removeAllViews();selected=i;loadLazy(current());current().onResume();content.addView(current(),new FrameLayout.LayoutParams(-1,-1));address.setText(allowed(current().getUrl())?current().getUrl():"");count.setContentDescription("Switch tabs, "+tabs.size()+" open");count.invalidate();back.setEnabled(current().canGoBack());forward.setEnabled(current().canGoForward());refreshTabletTabs();if(homeTabs.contains(current()))showHome(false);saveSession();}
- void chooseTab(){String[] names=new String[tabs.size()];for(int i=0;i<names.length;i++)names[i]=tabs.get(i).getTitle()==null?"New tab":tabs.get(i).getTitle();new AlertDialog.Builder(this).setTitle("Tabs").setItems(names,(d,i)->show(i)).setPositiveButton("Archived tabs",(d,i)->archivedTabs()).setNeutralButton("Close current",(d,i)->{WebView w=current();content.removeAllViews();int previous=selected;tabs.remove(selected);w.destroy();selected=-1;if(tabs.isEmpty())newTab();else show(Math.min(previous,tabs.size()-1));}).show();}
+ void chooseTab(){final int off=closedTabs.isEmpty()?0:1;String[] names=new String[tabs.size()+off];if(off==1)names[0]="↺  Reopen closed tab";for(int i=0;i<tabs.size();i++)names[i+off]=tabs.get(i).getTitle()==null?"New tab":tabs.get(i).getTitle();new AlertDialog.Builder(this).setTitle("Tabs").setItems(names,(d,i)->{if(off==1&&i==0){String u=closedTabs.remove(0);openInNewTab(u);}else show(i-off);}).setPositiveButton("Archived tabs",(d,i)->archivedTabs()).setNeutralButton("Close current",(d,i)->{WebView w=current();rememberClosed(w);content.removeAllViews();int previous=selected;tabs.remove(selected);w.destroy();selected=-1;if(tabs.isEmpty())newTab();else show(Math.min(previous,tabs.size()-1));}).show();}
  void archivedTabs(){String[] urls=new TreeSet<>(getPreferences(0).getStringSet("archived_tabs",Collections.emptySet())).toArray(new String[0]);new AlertDialog.Builder(this).setTitle("Archived tabs").setItems(urls,(d,i)->{if(tabs.size()>=20){Toast.makeText(this,"Close a tab before restoring",Toast.LENGTH_SHORT).show();return;}newTab();navigate(urls[i]);Set<String> set=new HashSet<>(Arrays.asList(urls));set.remove(urls[i]);getPreferences(0).edit().putStringSet("archived_tabs",set).apply();}).setPositiveButton("Archive current",(d,i)->{String url=current().getUrl();if(!allowed(url))return;Set<String> set=new HashSet<>(getPreferences(0).getStringSet("archived_tabs",Collections.emptySet()));set.add(url);getPreferences(0).edit().putStringSet("archived_tabs",set).apply();WebView w=current();content.removeAllViews();int index=selected;tabs.remove(index);selected=-1;w.destroy();if(tabs.isEmpty())newTab();else show(Math.min(index,tabs.size()-1));}).setNegativeButton("Close",null).show();}
  void save(){if(geckoIncognito){Toast.makeText(this,"Bookmarks are not saved in Incognito",Toast.LENGTH_SHORT).show();return;}String u=geckoActive?geckoAddress:current().getUrl();if(!allowed(u))return;Set<String> set=new HashSet<>(getPreferences(0).getStringSet("bookmarks",Collections.emptySet()));set.add(u);getPreferences(0).edit().putStringSet("bookmarks",set).apply();Toast.makeText(this,"Bookmark saved",Toast.LENGTH_SHORT).show();}
  void bookmarks(){Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(Theme.bg);Button close=new Button(this);close.setText("‹ Bookmarks");close.setOnClickListener(v->dialog.dismiss());page.addView(close);EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Search bookmarks");search.setTextColor(Theme.text);search.setHintTextColor(Theme.sub);page.addView(search);Button add=new Button(this);add.setText("Add bookmark");page.addView(add);ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -1527,6 +1672,8 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==FILE_REQUEST){ValueCallback<Uri[]> cb=fileCallback;fileCallback=null;if(cb!=null)cb.onReceiveValue(pickedUris(result,data));return;}
+  if(request==GECKO_FILE_REQUEST){Uri[] u=pickedUris(result,data);org.mozilla.geckoview.GeckoSession.PromptDelegate.FilePrompt p=geckoFilePrompt;org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse> r=geckoFileResult;geckoFilePrompt=null;geckoFileResult=null;if(p==null||r==null)return;if(u==null||u.length==0)r.complete(p.dismiss());else if(u.length==1)r.complete(p.confirm(this,u[0]));else r.complete(p.confirm(this,u));return;}
   if(request==7711){if(result==RESULT_OK){if(geckoView!=null)geckoView.setVisibility(View.VISIBLE);}else closeGecko();return;}
   if(request==DNS_VPN_REQUEST){
    if(result==RESULT_OK)startDnsVpn();
@@ -1892,7 +2039,8 @@ public class MainActivity extends Activity {
   keepFabClear();
  }
  void clearBrowsingData(){new AlertDialog.Builder(this).setTitle("Clear browsing data?").setMessage("Clear normal WebView cookies, site storage, cache and tab history, plus Orion recent URL history. GeckoView data may require separate clearing. This may sign you out. Bookmarks are retained.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,i)->{WebStorage.getInstance().deleteAllData();getPreferences(0).edit().remove("recent_history").apply();clearSavedSession();for(WebView w:tabs){w.clearCache(true);w.clearHistory();w.clearFormData();}CookieManager cookies=CookieManager.getInstance();cookies.removeAllCookies(removed->{cookies.flush();if(!isFinishing()&&!isDestroyed())Toast.makeText(this,"Normal WebView cookies, site data and Orion recent history cleared",Toast.LENGTH_LONG).show();});}).show();}
- @Override public void onBackPressed(){if(address.hasFocus()){address.clearFocus();return;}if(geckoActive){if(geckoCanGoBack)geckoGoBack();else closeGecko();return;}if(selected>=0&&current().canGoBack()){current().goBack();return;}super.onBackPressed();}
+ @Override public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);refreshTabletTabs();if(aiFab!=null)aiFab.post(()->{View p=(View)aiFab.getParent();if(p==null)return;aiFab.setX(Math.max(0,Math.min(aiFab.getX(),p.getWidth()-aiFab.getWidth())));aiFab.setY(Math.max(0,Math.min(aiFab.getY(),p.getHeight()-aiFab.getHeight())));keepFabClear();});}
+ @Override public void onBackPressed(){if(fullView!=null){exitWebFullscreen();return;}if(geckoFull&&geckoSession!=null){geckoSession.exitFullScreen();return;}if(address.hasFocus()){address.clearFocus();return;}if(geckoActive){if(geckoCanGoBack)geckoGoBack();else closeGecko();return;}if(selected>=0&&current().canGoBack()){current().goBack();return;}super.onBackPressed();}
  @Override protected void onPause(){flushSession();if(!geckoActive&&selected>=0&&selected<tabs.size()&&!getPreferences(0).getBoolean("bg_play",true))tabs.get(selected).onPause();super.onPause();}
  @Override protected void onStop(){flushSession();aiInForeground=false;if(geckoActive&&geckoIncognito&&getPreferences(0).getBoolean("lock_private",false))needUnlock=true;super.onStop();}
  @Override protected void onDestroy(){if(isFinishing()&&getPreferences(0).getBoolean("clear_on_exit",false))clearNormalDataNow();if(assistant!=null)assistant.stop();UpdateChecker.listener=null;flushSession();sessionClosed=true;sessionHandler.removeCallbacks(sessionWriter);homeHandler.removeCallbacks(openHomeAfterTap);if(geckoActive)closeGecko();hideHome();content.removeAllViews();homeTabs.clear();if(getPreferences(0).getBoolean("zero_cache",false))clearResourceCaches(false);for(WebView w:tabs)w.destroy();super.onDestroy();}
