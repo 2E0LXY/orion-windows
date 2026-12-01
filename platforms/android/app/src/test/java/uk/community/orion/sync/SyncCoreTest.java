@@ -98,4 +98,35 @@ public class SyncCoreTest {
   assertEquals("{\"name\":\"sid\"}",new String(SyncCrypto.open(key,"cookies|example.org",got.payload),StandardCharsets.UTF_8));
   for(byte[] raw:st.data.values())assertFalse(new String(raw,StandardCharsets.UTF_8).contains("sid\\\""));
  }
+
+ @Test public void passphraseKeyIsWrappedAndWrongPassphraseRejected()throws Exception{
+  MemStore st=new MemStore();
+  byte[] k=KeyBootstrap.ensureKey(st,"correct horse".toCharArray());
+  assertArrayEquals(k,KeyBootstrap.ensureKey(st,"correct horse".toCharArray()));
+  String file=new String(st.data.values().iterator().next(),StandardCharsets.UTF_8);
+  assertFalse(file.contains(Base64.getEncoder().encodeToString(k)));
+  try{KeyBootstrap.ensureKey(st,"wrong passphrase".toCharArray());fail();}catch(KeyBootstrap.WrongPassphrase expected){}
+  try{KeyBootstrap.ensureKey(st,"short".toCharArray());fail();}catch(IOException expected){}
+  // Legacy v1 file is upgraded and keeps the same key.
+  MemStore old=new MemStore();byte[] v1=KeyBootstrap.ensureKey(old);
+  assertArrayEquals(v1,KeyBootstrap.ensureKey(old,"correct horse".toCharArray()));
+  assertTrue(new String(old.data.values().iterator().next(),StandardCharsets.UTF_8).contains("\"v\":2"));
+ }
+
+ @Test public void syncDataPropagatesAddsEditsAndDeletes()throws Exception{
+  MemStore st=new MemStore();SyncEngine a=new SyncEngine(st,"devA"),b=new SyncEngine(st,"devB");
+  Map<String,String> la=new HashMap<>();la.put("u1","one");la.put("u2","two");
+  SyncData.Result ra=SyncData.merge("devA",new HashMap<>(),la,new HashMap<>(),a.pull("bookmarks"));
+  a.push("bookmarks",ra.own.values());
+  SyncData.Result rb=SyncData.merge("devB",new HashMap<>(),new HashMap<>(),new HashMap<>(),b.pull("bookmarks"));
+  assertEquals(la,rb.local);assertFalse(rb.ownChanged);
+  // B deletes u1 and edits u2; A picks both up.
+  Map<String,String> lb=new HashMap<>(rb.local);lb.remove("u1");lb.put("u2","TWO");
+  SyncData.Result rb2=SyncData.merge("devB",rb.own,lb,rb.known,b.pull("bookmarks"));
+  assertTrue(rb2.ownChanged);b.push("bookmarks",rb2.own.values());
+  SyncData.Result ra2=SyncData.merge("devA",ra.own,ra.local,ra.known,a.pull("bookmarks"));
+  assertEquals(Collections.singletonMap("u2","TWO"),ra2.local);
+  // Unchanged second pass writes nothing new.
+  assertFalse(SyncData.merge("devA",ra2.own,ra2.local,ra2.known,a.pull("bookmarks")).ownChanged);
+ }
 }
