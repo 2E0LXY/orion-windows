@@ -1225,11 +1225,19 @@ public class MainActivity extends Activity {
   progressBar.setProgressTintList(ColorStateList.valueOf(downloadColour(percentage)));
   parent.addView(progressBar,new LinearLayout.LayoutParams(-1,dp(9)));
  }
- void downloadRow(LinearLayout parent,String name,String detail,int progress,Runnable cancel){
+ void downloadRow(LinearLayout parent,String name,String detail,int progress,Runnable cancel){downloadRow(parent,name,detail,progress,cancel,null,null);}
+ void downloadRow(LinearLayout parent,String name,String detail,int progress,Runnable cancel,Runnable open,Runnable remove){
   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
   card.setPadding(dp(14),dp(10),dp(14),dp(12));card.setBackground(round(0xff24344a,14));
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(12);parent.addView(card,lp);
-  card.addView(downloadLabel(name,17));
+  TextView nameView=downloadLabel(name,17);nameView.setMaxLines(2);nameView.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);card.addView(nameView);
+  if(open!=null){card.setOnClickListener(v->open.run());card.setContentDescription(name+". Tap to open");}
+  if(open!=null||remove!=null){
+   LinearLayout acts=new LinearLayout(this);acts.setGravity(Gravity.END);
+   if(open!=null){Button o=new Button(this);o.setAllCaps(false);o.setText(name.toLowerCase(Locale.ROOT).endsWith(".apk")?"Install":"Open");o.setTextColor(Theme.text);o.setBackground(round(0xff2f4562,12));o.setMinHeight(0);o.setMinimumHeight(0);o.setOnClickListener(v->open.run());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(40));p.rightMargin=dp(8);acts.addView(o,p);}
+   if(remove!=null){Button r=new Button(this);r.setAllCaps(false);r.setText("Remove");r.setTextColor(0xffffb4b4);r.setBackground(round(0xff2f4562,12));r.setMinHeight(0);r.setMinimumHeight(0);r.setOnClickListener(v->remove.run());acts.addView(r,new LinearLayout.LayoutParams(-2,dp(40)));}
+   card.addView(acts,new LinearLayout.LayoutParams(-1,-2));
+  }
   card.addView(downloadLabel(detail,13));
   if(progress>=0)downloadProgress(card,progress);
   if(cancel!=null){
@@ -1246,10 +1254,48 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(44));lp.topMargin=dp(4);
   parent.addView(button,lp);
  }
+ void openDownloaded(Uri uri,String mime){
+  if(uri==null){Toast.makeText(this,"File not found. It may have been moved or deleted.",Toast.LENGTH_LONG).show();return;}
+  if(mime==null||mime.isEmpty())mime="application/octet-stream";
+  boolean apk="application/vnd.android.package-archive".equals(mime);
+  if(apk&&Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
+   Toast.makeText(this,"Allow OrionX to install apps, then tap Install again",Toast.LENGTH_LONG).show();
+   try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));}catch(Exception ignored){}
+   return;
+  }
+  Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_ACTIVITY_NEW_TASK);
+  try{startActivity(apk?i:Intent.createChooser(i,"Open with").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
+  catch(Exception e){Toast.makeText(this,"No app can open this file",Toast.LENGTH_LONG).show();}
+ }
+ void forgetSystemDownload(long id){
+  ArrayList<String> ids=new ArrayList<>();
+  for(String v:getPreferences(0).getString("download_ids","").split(","))if(!v.isEmpty()&&!v.equals(Long.toString(id)))ids.add(v);
+  getPreferences(0).edit().putString("download_ids",android.text.TextUtils.join(",",ids)).apply();
+ }
+ void removeDownloadDialog(String name,Runnable listOnly,Runnable deleteFile,LinearLayout list){
+  new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Remove from list","Delete file"},(d,w)->{
+   if(w==0){listOnly.run();updateDownloadRows(list);}
+   else new AlertDialog.Builder(this).setTitle("Delete file?").setMessage(name+" will be deleted from Downloads.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d2,w2)->{try{deleteFile.run();}catch(Exception e){Toast.makeText(this,"Could not delete: "+e.getMessage(),Toast.LENGTH_LONG).show();}updateDownloadRows(list);}).show();
+  }).setNegativeButton("Cancel",null).show();
+ }
+ void clearFinishedDownloads(LinearLayout list){
+  android.app.DownloadManager manager=(android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE);
+  ArrayList<String> keep=new ArrayList<>();
+  for(String v:getPreferences(0).getString("download_ids","").split(",")){
+   if(v.isEmpty()||manager==null)continue;
+   try(android.database.Cursor c=manager.query(new android.app.DownloadManager.Query().setFilterById(Long.parseLong(v)))){
+    if(c!=null&&c.moveToFirst()){int st=c.getInt(c.getColumnIndex(android.app.DownloadManager.COLUMN_STATUS));if(st==android.app.DownloadManager.STATUS_RUNNING||st==android.app.DownloadManager.STATUS_PENDING||st==android.app.DownloadManager.STATUS_PAUSED)keep.add(v);}
+   }catch(Exception ignored){}
+  }
+  getPreferences(0).edit().putString("download_ids",android.text.TextUtils.join(",",keep)).putString("parallel_done","").apply();
+  ParallelDownload.State t=ParallelDownload.snapshot();if(t!=null&&t.finished)ParallelDownload.state=null;
+  Toast.makeText(this,"Finished downloads cleared from the list. Files are kept.",Toast.LENGTH_SHORT).show();
+  updateDownloadRows(list);
+ }
  void updateDownloadRows(LinearLayout list){
   list.removeAllViews();boolean any=false;
   ParallelDownload.State transfer=ParallelDownload.snapshot();
-  if(transfer!=null){
+  if(transfer!=null&&!(transfer.finished&&transfer.success)){
    any=true;long total=transfer.total,done=transfer.done.get();
    int percentage=total>0?(int)Math.min(100,100.0*done/total):-1;
    String details=transfer.status+(total>0?" · "+percentage+"%":"");
@@ -1268,6 +1314,11 @@ public class MainActivity extends Activity {
      downloadProgress(list,part);
     }
    }
+  }
+  for(String line:getPreferences(0).getString("parallel_done","").split("\n")){
+   int tab=line.indexOf('\t');if(tab<=0)continue;any=true;
+   final String us=line.substring(0,tab),nm=line.substring(tab+1);final Uri u=Uri.parse(us);
+   downloadRow(list,nm,"Complete · 4 connections",100,null,()->openDownloaded(u,ParallelDownload.mimeFor(nm)),()->removeDownloadDialog(nm,()->ParallelDownload.forget(this,us),()->{getContentResolver().delete(u,null,null);ParallelDownload.forget(this,us);},list));
   }
   android.app.DownloadManager manager=(android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE);
   for(String value:getPreferences(0).getString("download_ids","").split(",")){
@@ -1288,7 +1339,10 @@ public class MainActivity extends Activity {
     String state=status==android.app.DownloadManager.STATUS_SUCCESSFUL?"Complete":status==android.app.DownloadManager.STATUS_FAILED?"Failed":status==android.app.DownloadManager.STATUS_PAUSED?"Paused":status==android.app.DownloadManager.STATUS_RUNNING?"Downloading":"Queued";
     String description=state+(total>0?" · "+percentage+"%":"")+(status==android.app.DownloadManager.STATUS_RUNNING?" · Android managed":"");
     boolean active=status==android.app.DownloadManager.STATUS_RUNNING||status==android.app.DownloadManager.STATUS_PAUSED||status==android.app.DownloadManager.STATUS_PENDING;
-    downloadRow(list,name,description,percentage,active?()->manager.remove(id):null);
+    boolean ok=status==android.app.DownloadManager.STATUS_SUCCESSFUL;final String dn=name;
+    downloadRow(list,name,description,percentage,active?()->manager.remove(id):null,
+     ok?()->{Uri u=null;String m=null;try{u=manager.getUriForDownloadedFile(id);m=manager.getMimeTypeForDownloadedFile(id);}catch(Exception ignored){}if(dn.toLowerCase(Locale.ROOT).endsWith(".apk"))m="application/vnd.android.package-archive";else if(m==null||m.equals("application/octet-stream"))m=ParallelDownload.mimeFor(dn);openDownloaded(u,m);}:null,
+     active?null:()->removeDownloadDialog(dn,()->forgetSystemDownload(id),()->{manager.remove(id);forgetSystemDownload(id);},list));
     if(status==android.app.DownloadManager.STATUS_FAILED){
      int uriColumn=cursor.getColumnIndex(android.app.DownloadManager.COLUMN_URI);
      String retryUrl=uriColumn>=0?cursor.getString(uriColumn):"";
@@ -1319,6 +1373,8 @@ public class MainActivity extends Activity {
    try{startActivity(new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS));}
    catch(Exception e){Toast.makeText(this,"No system Downloads app available",Toast.LENGTH_SHORT).show();}
   });
+  Button clearDone=geckoButton("Clear finished","Clear finished downloads from the list",()->clearFinishedDownloads(list));
+  panel.addView(clearDone,new LinearLayout.LayoutParams(-1,dp(50)));
   panel.addView(system,new LinearLayout.LayoutParams(-1,dp(50)));
   final Handler refreshHandler=new Handler(Looper.getMainLooper());
   final Runnable[] refresh=new Runnable[1];

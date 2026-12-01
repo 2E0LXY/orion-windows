@@ -26,6 +26,7 @@ final class ParallelDownload {
   volatile double bytesPerSecond=0;
   volatile String status="Checking server support";
   volatile boolean finished=false,success=false;
+  volatile android.net.Uri output;
   State(String n,String u){name=n;url=u;}
  }
  // Activity was recreated or closed (for example rotation) before the transfer failed: queue the system download directly.
@@ -42,6 +43,25 @@ final class ParallelDownload {
   }catch(Exception e){transfer.status="Automatic fallback failed · retry manually";transfer.error=e.getClass().getSimpleName();}
  }
  static State snapshot(){return state;}
+ static String mimeFor(String name){
+  String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(name.replace(' ','_'));
+  if(ext!=null&&ext.equalsIgnoreCase("apk"))return "application/vnd.android.package-archive";
+  String m=ext==null?null:android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase(java.util.Locale.ROOT));
+  return m==null?"application/octet-stream":m;
+ }
+ // Completed parallel downloads, newest first: "uri\tname" lines.
+ static synchronized void remember(Context c,android.net.Uri uri,String name){
+  SharedPreferences p=c.getSharedPreferences(MainActivity.class.getName(),Context.MODE_PRIVATE);
+  StringBuilder b=new StringBuilder(uri+"\t"+name.replace('\n',' ').replace('\t',' '));int n=1;
+  for(String line:p.getString("parallel_done","").split("\n")){if(line.isEmpty()||line.startsWith(uri+"\t")||n>=20)continue;b.append('\n').append(line);n++;}
+  p.edit().putString("parallel_done",b.toString()).apply();
+ }
+ static synchronized void forget(Context c,String uri){
+  SharedPreferences p=c.getSharedPreferences(MainActivity.class.getName(),Context.MODE_PRIVATE);
+  StringBuilder b=new StringBuilder();
+  for(String line:p.getString("parallel_done","").split("\n")){if(line.isEmpty()||line.startsWith(uri+"\t"))continue;if(b.length()>0)b.append('\n');b.append(line);}
+  p.edit().putString("parallel_done",b.toString()).apply();
+ }
  static void cancel(){State s=state;if(s!=null&&!s.finished)s.cancelled.set(true);}
  static HttpURLConnection connect(String url,String range,String tag)throws IOException{
   HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
@@ -97,13 +117,13 @@ final class ParallelDownload {
     }
     if(transfer.done.get()!=total||transfer.cancelled.get())throw new IOException("Incomplete");
     transfer.status="Saving to Downloads";
-    ContentValues values=new ContentValues();values.put(MediaStore.Downloads.DISPLAY_NAME,name);values.put(MediaStore.Downloads.MIME_TYPE,"application/octet-stream");values.put(MediaStore.Downloads.IS_PENDING,1);
+    ContentValues values=new ContentValues();values.put(MediaStore.Downloads.DISPLAY_NAME,name);values.put(MediaStore.Downloads.MIME_TYPE,mimeFor(name));values.put(MediaStore.Downloads.IS_PENDING,1);
     output=app.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);if(output==null)throw new IOException("Cannot create output");
     try(InputStream in=new FileInputStream(file);OutputStream out=app.getContentResolver().openOutputStream(output)){
      if(out==null)throw new IOException("Cannot open output");byte[] buf=new byte[65536];int n;
      while((n=in.read(buf))!=-1){if(transfer.cancelled.get())throw new IOException("Cancelled");out.write(buf,0,n);}
     }
-    values.clear();values.put(MediaStore.Downloads.IS_PENDING,0);app.getContentResolver().update(output,values,null,null);success=true;
+    values.clear();values.put(MediaStore.Downloads.IS_PENDING,0);app.getContentResolver().update(output,values,null,null);success=true;transfer.output=output;remember(app,output,name);
    }catch(Exception e){
     transfer.error=e.getClass().getSimpleName()+": "+(e.getMessage()==null?"transfer interrupted":e.getMessage());
     if(output!=null)app.getContentResolver().delete(output,null,null);
