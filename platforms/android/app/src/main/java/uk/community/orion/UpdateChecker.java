@@ -131,7 +131,11 @@ final class UpdateChecker {
  static void install(Context ctx,Info info){
   if(!busy.compareAndSet(false,true))return;
   final Context app=ctx.getApplicationContext();
-  new Thread(()->{
+  DownloadService.begin(app);
+  new Thread(()->{try{installBody(app,info);}finally{DownloadService.end(app);}},"orion-update-install").start();
+ }
+ static void installBody(Context app,Info info){
+  {
    PackageInstaller installer=app.getPackageManager().getPackageInstaller();PackageInstaller.Session session=null;
    try{
     String expected=readText(info.shaUrl,4096).trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
@@ -174,6 +178,6 @@ final class UpdateChecker {
     busy.set(false);
     status("Update failed: "+e.getMessage()+" · tap to retry",true);
    }
-  },"orion-update-install").start();
+   }
  }
 }

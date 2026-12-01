@@ -57,6 +57,7 @@ final class ParallelDownload {
   state=transfer;
   Toast.makeText(a,"Download started · swipe up on the bottom toolbar for progress",Toast.LENGTH_LONG).show();
   final Context app=a.getApplicationContext();
+  DownloadService.begin(app);
   new Thread(()->{
    File temp=null;ExecutorService pool=null;android.net.Uri output=null;boolean eligible=false,success=false;
    try{
@@ -113,7 +114,7 @@ final class ParallelDownload {
     transfer.success=success;
     transfer.finished=true;
     transfer.status=success?"Complete":transfer.cancelled.get()?"Cancelled":fallbackNeeded?"Parallel failed · switching to standard download":"Failed";
-    busy.set(false);
+    busy.set(false);DownloadService.end(app);
     final boolean ok=success;
     a.runOnUiThread(()->{
      boolean gone=a.isFinishing()||a.isDestroyed();
