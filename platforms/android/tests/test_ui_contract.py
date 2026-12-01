@@ -198,7 +198,7 @@ class OrionUiContract(unittest.TestCase):
         self.assertIn("button.setTextColor(unavailable?0xff919bab", menu)
         self.assertIn('button.setContentDescription(labels[i]+(unavailable?", unavailable":""))', menu)
         settings = method("void settings()", "void startDnsVpn()")
-        self.assertIn('disabledSettingRow(panel,"Sync"', settings)
+        self.assertIn('settingRow(panel,"Sync & hand-off"', settings)
         self.assertIn('toggle(panel,"Offer to fill saved logins', settings)
         self.assertIn('settingRow(panel,"Extensions (GeckoView only)"', settings)
         self.assertIn('disabledSettingRow(panel,"Orion Connect"', settings)
