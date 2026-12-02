@@ -154,77 +154,7 @@ jobs:
             $lines = & dumpbin /nologo /dependents $p
             if ($LASTEXITCODE -ne 0) { throw "dumpbin failed: $p" }
             foreach ($line in $lines) {
-              if ($line -notmatch '^\s+([a-zA-Z0-9_.-]+\.dll)\s*
-        shell: pwsh
-        run: |
-          $src = Get-ChildItem -Recurse -Directory Orion\bin | Where-Object { $_.FullName -match 'publish
-        shell: pwsh
-        run: |
-          $ver = (Get-Content VERSION -Raw).Trim()
-          $src = Get-ChildItem -Recurse -Directory Orion\bin | Where-Object { $_.FullName -match 'publish$' } | Select-Object -First 1
-          if (-not $src) { Write-Error 'publish folder not found'; exit 1 }
-          if (-not (Test-Path (Join-Path $src.FullName 'Orion.exe'))) { Write-Error 'Orion.exe missing'; exit 1 }
-          if (-not (Test-Path (Join-Path $src.FullName 'engines\blink\OrionEngineB.dll'))) { Write-Error 'Blink engine missing'; exit 1 }
-          $out = "OrionX-Windows-x64-test"
-          New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item -Recurse "$($src.FullName)\*" $out
-          Set-Content "$out\README-TEST.txt" "OrionX Windows test build $ver (run $env:GITHUB_RUN_NUMBER, commit $env:GITHUB_SHA). Blink (CEF) engine only; WebKit is not included. Unsigned: Windows SmartScreen will warn. Unzip and run Orion.exe."
-          Compress-Archive -Path "$out\*" -DestinationPath "$out.zip" -CompressionLevel Optimal
-          Get-Item "$out.zip" | Format-List Name,Length
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OrionX-Windows-x64-test
-          path: OrionX-Windows-x64-test.zip
-          retention-days: 14
-      - name: Publish test release
-        if: github.ref == 'refs/heads/claude/desktop-builds' && github.event_name != 'pull_request'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view windows-claude-test >/dev/null 2>&1 || gh release create windows-claude-test --prerelease --title "OrionX Windows test (Claude)" --notes "Unsigned test build." --target "$GITHUB_SHA"
-          gh release upload windows-claude-test OrionX-Windows-x64-test.zip --clobber
-          gh release edit windows-claude-test --notes "Unsigned x64 test build, Blink (CEF) engine only. Run ${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA}. Unzip and run Orion.exe; SmartScreen will warn because it is unsigned."
- } | Select-Object -First 1
-          if (-not $src) { throw 'Publish folder missing' }
-          $exe = Join-Path $src.FullName 'Orion.exe'
-          $p = Start-Process -FilePath $exe -ArgumentList '--engine=blink' -WorkingDirectory $src.FullName -PassThru
-          try {
-            Start-Sleep -Seconds 20
-            $p.Refresh()
-            if ($p.HasExited) { throw "Orion exited early: $($p.ExitCode)" }
-            Write-Host 'Process survived 20 seconds; navigation and UI readiness not verified.'
-          } finally {
-            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
-          }
-      - name: Package zip
-        shell: pwsh
-        run: |
-          $ver = (Get-Content VERSION -Raw).Trim()
-          $src = Get-ChildItem -Recurse -Directory Orion\bin | Where-Object { $_.FullName -match 'publish$' } | Select-Object -First 1
-          if (-not $src) { Write-Error 'publish folder not found'; exit 1 }
-          if (-not (Test-Path (Join-Path $src.FullName 'Orion.exe'))) { Write-Error 'Orion.exe missing'; exit 1 }
-          if (-not (Test-Path (Join-Path $src.FullName 'engines\blink\OrionEngineB.dll'))) { Write-Error 'Blink engine missing'; exit 1 }
-          $out = "OrionX-Windows-x64-test"
-          New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item -Recurse "$($src.FullName)\*" $out
-          Set-Content "$out\README-TEST.txt" "OrionX Windows test build $ver (run $env:GITHUB_RUN_NUMBER, commit $env:GITHUB_SHA). Blink (CEF) engine only; WebKit is not included. Unsigned: Windows SmartScreen will warn. Unzip and run Orion.exe."
-          Compress-Archive -Path "$out\*" -DestinationPath "$out.zip" -CompressionLevel Optimal
-          Get-Item "$out.zip" | Format-List Name,Length
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OrionX-Windows-x64-test
-          path: OrionX-Windows-x64-test.zip
-          retention-days: 14
-      - name: Publish test release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view windows-claude-test >/dev/null 2>&1 || gh release create windows-claude-test --prerelease --title "OrionX Windows test (Claude)" --notes "Unsigned test build." --target "$GITHUB_SHA"
-          gh release upload windows-claude-test OrionX-Windows-x64-test.zip --clobber
-          gh release edit windows-claude-test --notes "Unsigned x64 test build, Blink (CEF) engine only. Run ${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA}. Unzip and run Orion.exe; SmartScreen will warn because it is unsigned."
-) { continue }
+              if ($line -notmatch '^\s+([a-zA-Z0-9_.-]+\.dll)\s*$') { continue }
               $dll = $Matches[1]
               if ($dll -match '^(api-ms-win-|ext-ms-win-)') { continue }
               $local = @((Join-Path (Split-Path $p) $dll), (Join-Path $root $dll)) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
@@ -239,35 +169,8 @@ jobs:
       - name: Preliminary executable startup smoke
         shell: pwsh
         run: |
-          $src = Get-ChildItem -Recurse -Directory Orion\bin | Where-Object { $_.FullName -match 'publish
-        shell: pwsh
-        run: |
-          $ver = (Get-Content VERSION -Raw).Trim()
-          $src = Get-ChildItem -Recurse -Directory Orion\bin | Where-Object { $_.FullName -match 'publish$' } | Select-Object -First 1
-          if (-not $src) { Write-Error 'publish folder not found'; exit 1 }
-          if (-not (Test-Path (Join-Path $src.FullName 'Orion.exe'))) { Write-Error 'Orion.exe missing'; exit 1 }
-          if (-not (Test-Path (Join-Path $src.FullName 'engines\blink\OrionEngineB.dll'))) { Write-Error 'Blink engine missing'; exit 1 }
-          $out = "OrionX-Windows-x64-test"
-          New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item -Recurse "$($src.FullName)\*" $out
-          Set-Content "$out\README-TEST.txt" "OrionX Windows test build $ver (run $env:GITHUB_RUN_NUMBER, commit $env:GITHUB_SHA). Blink (CEF) engine only; WebKit is not included. Unsigned: Windows SmartScreen will warn. Unzip and run Orion.exe."
-          Compress-Archive -Path "$out\*" -DestinationPath "$out.zip" -CompressionLevel Optimal
-          Get-Item "$out.zip" | Format-List Name,Length
-      - uses: actions/upload-artifact@v4
-        with:
-          name: OrionX-Windows-x64-test
-          path: OrionX-Windows-x64-test.zip
-          retention-days: 14
-      - name: Publish test release
-        if: github.ref == 'refs/heads/claude/desktop-builds' && github.event_name != 'pull_request'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view windows-claude-test >/dev/null 2>&1 || gh release create windows-claude-test --prerelease --title "OrionX Windows test (Claude)" --notes "Unsigned test build." --target "$GITHUB_SHA"
-          gh release upload windows-claude-test OrionX-Windows-x64-test.zip --clobber
-          gh release edit windows-claude-test --notes "Unsigned x64 test build, Blink (CEF) engine only. Run ${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA}. Unzip and run Orion.exe; SmartScreen will warn because it is unsigned."
- } | Select-Object -First 1
+          $ErrorActionPreference = 'Stop'
+          $src = Get-ChildItem -Recurse -Directory Orion\bin | Where-Object { $_.Name -eq 'publish' -and (Test-Path (Join-Path $_.FullName 'Orion.exe')) } | Select-Object -First 1
           if (-not $src) { throw 'Publish folder missing' }
           $exe = Join-Path $src.FullName 'Orion.exe'
           $p = Start-Process -FilePath $exe -ArgumentList '--engine=blink' -WorkingDirectory $src.FullName -PassThru
@@ -299,6 +202,7 @@ jobs:
           path: OrionX-Windows-x64-test.zip
           retention-days: 14
       - name: Publish test release
+        if: github.ref == 'refs/heads/claude/desktop-builds' && github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
