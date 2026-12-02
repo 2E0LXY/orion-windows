@@ -184,7 +184,7 @@
                         Height="36"
                         Margin="0,0,4,0"
                         IsChecked="{x:Bind ViewModel.ShowSidebar, Mode=TwoWay}"
-                        ToolTipService.ToolTip="Toggle sidebar">
+                        AutomationProperties.Name="Toggle sidebar" ToolTipService.ToolTip="Toggle sidebar">
                         <ToggleSplitButton.Flyout>
                             <MenuFlyout x:Name="SidebarContextMenu" />
                         </ToggleSplitButton.Flyout>
@@ -225,7 +225,7 @@
                         Margin="0,0,4,0"
                         Padding="8,0"
                         Click="TabGroupSwitcherButton_Click"
-                        ToolTipService.ToolTip="Switch tab group">
+                        AutomationProperties.Name="Switch tab group" ToolTipService.ToolTip="Switch tab group">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon
                                 FontFamily="Segoe MDL2 Assets"
@@ -251,7 +251,7 @@
                         Command="{x:Bind ViewModel.ActiveTabViewModel.GoBackCommand, Mode=OneWay}"
                         Content="&#xE72B;"
                         FontFamily="Segoe MDL2 Assets"
-                        ToolTipService.ToolTip="Back" />
+                        AutomationProperties.Name="Back" ToolTipService.ToolTip="Back" />
 
                     <!--  Forward Button  -->
                     <Button
@@ -262,7 +262,7 @@
                         Command="{x:Bind ViewModel.ActiveTabViewModel.GoForwardCommand, Mode=OneWay}"
                         Content="&#xE72A;"
                         FontFamily="Segoe MDL2 Assets"
-                        ToolTipService.ToolTip="Forward" />
+                        AutomationProperties.Name="Forward" ToolTipService.ToolTip="Forward" />
                 </StackPanel>
             </TitleBar.LeftHeader>
 
@@ -284,7 +284,7 @@
                         Margin="0,0,4,0"
                         Background="Transparent"
                         BorderThickness="0"
-                        ToolTipService.ToolTip="Website settings">
+                        AutomationProperties.Name="Website settings" ToolTipService.ToolTip="Website settings">
                         <FontIcon
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="14"
@@ -435,7 +435,7 @@
                                 BorderThickness="0"
                                 Click="RefreshButton_Click"
                                 IsEnabled="{x:Bind ViewModel.ActiveTabViewModel.HasNativeWebView, Mode=OneWay}"
-                                ToolTipService.ToolTip="Refresh">
+                                AutomationProperties.Name="Refresh" ToolTipService.ToolTip="Refresh">
                                 <FontIcon
                                     FontFamily="Segoe MDL2 Assets"
                                     FontSize="12"
@@ -455,7 +455,7 @@
                             Click="BookmarkButton_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            ToolTipService.ToolTip="Bookmark this page">
+                            AutomationProperties.Name="Bookmark this page" ToolTipService.ToolTip="Bookmark this page">
                             <FontIcon
                                 FontFamily="Segoe MDL2 Assets"
                                 FontSize="14"
@@ -471,7 +471,7 @@
                             Click="NewTab_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            ToolTipService.ToolTip="New tab">
+                            AutomationProperties.Name="New tab" ToolTipService.ToolTip="New tab">
                             <FontIcon
                                 FontFamily="Segoe MDL2 Assets"
                                 FontSize="14"
@@ -487,7 +487,7 @@
                             Click="SidebarHistory_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            ToolTipService.ToolTip="History">
+                            AutomationProperties.Name="History" ToolTipService.ToolTip="History">
                             <FontIcon
                                 FontFamily="Segoe MDL2 Assets"
                                 FontSize="14"
@@ -546,7 +546,7 @@
                         Margin="8,0,4,0"
                         Click="DownloadsButton_Click"
                         FontFamily="Segoe MDL2 Assets"
-                        ToolTipService.ToolTip="Downloads">
+                        AutomationProperties.Name="Downloads" ToolTipService.ToolTip="Downloads">
                         <Grid>
                             <FontIcon
                                 x:Name="DownloadsIcon"
@@ -573,7 +573,7 @@
                         Margin="0,0,4,0"
                         Click="ExtensionsButton_Click"
                         FontFamily="Segoe MDL2 Assets"
-                        ToolTipService.ToolTip="Extensions">
+                        AutomationProperties.Name="Extensions" ToolTipService.ToolTip="Extensions">
                         <FontIcon
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="14"
@@ -588,7 +588,7 @@
                         Margin="0,0,4,0"
                         Click="TabOverviewButton_Click"
                         FontFamily="Segoe MDL2 Assets"
-                        ToolTipService.ToolTip="Tab overview">
+                        AutomationProperties.Name="Tab overview" ToolTipService.ToolTip="Tab overview">
                         <FontIcon
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="14"
@@ -602,7 +602,7 @@
                         Height="36"
                         Margin="0,0,0,0"
                         FontFamily="Segoe MDL2 Assets"
-                        ToolTipService.ToolTip="Menu">
+                        AutomationProperties.Name="Menu" ToolTipService.ToolTip="Menu">
                         <FontIcon
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="14"
