@@ -263,6 +263,12 @@
                         Content="&#xE72A;"
                         FontFamily="Segoe MDL2 Assets"
                         AutomationProperties.Name="Forward" ToolTipService.ToolTip="Forward" />
+                    <!-- Home uses the existing Orion start-page navigation. -->
+                    <Button x:Name="HomeToolbarButton" Width="36" Height="36" Margin="4,0,0,0"
+                        Click="HomeToolbarButton_Click" AutomationProperties.Name="Home"
+                        ToolTipService.ToolTip="Home (Ctrl+Shift+H)">
+                        <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE80F;" />
+                    </Button>
                 </StackPanel>
             </TitleBar.LeftHeader>
 
