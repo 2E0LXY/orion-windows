@@ -127,6 +127,11 @@ namespace Orion
             InitializeDownloadTracking();
         }
 
+        private void HomeToolbarButton_Click(object sender, RoutedEventArgs e)
+        {
+            NavigateToUrl("about:blank");
+        }
+
         private void OnBookmarksChanged()
         {
             InitializeBookmarkBar();
