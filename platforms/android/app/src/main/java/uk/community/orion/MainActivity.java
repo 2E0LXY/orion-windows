@@ -56,12 +56,12 @@ public class MainActivity extends Activity {
  address.setOnFocusChangeListener((v,has)->{if(urlTools!=null)urlTools.setVisibility(has&&!aiAddr?View.VISIBLE:View.GONE);keepFabClear();});
  navigation=new LinearLayout(this);navigation.setGravity(Gravity.CENTER_VERTICAL);root.addView(navigation,new LinearLayout.LayoutParams(-1,dp(56)));bar=navigation;
  aiBanner=new TextView(this);
- aiBanner.setText("AI ASSISTANT WORKING · TAP TO OPEN OR STOP");
+ aiBanner.setText("AI WORKING · TAP TO VIEW OR STOP");
  aiBanner.setTextSize(14);aiBanner.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
  aiBanner.setTextColor(0xffffffff);aiBanner.setGravity(Gravity.CENTER);
  aiBanner.setBackground(round(0xff22537c,8));aiBanner.setMinHeight(dp(48));
- aiBanner.setContentDescription("AI assistant is working. Tap to open or stop it");
- aiBanner.setOnClickListener(v->aiConnectSettings());
+ aiBanner.setContentDescription("AI assistant is working. Tap to view the answer or stop it");
+ aiBanner.setOnClickListener(v->aiChatPanel());
  aiBanner.setVisibility(View.GONE);root.addView(aiBanner,new LinearLayout.LayoutParams(-1,dp(48)));
  applyAddressBarPosition();
  back=button("back","Back",()->{if(geckoActive)geckoGoBack();else if(current().canGoBack())current().goBack();},true);
@@ -416,7 +416,7 @@ public class MainActivity extends Activity {
   if(aiBanner==null)return;
   boolean active=assistant!=null&&assistant.running();
   aiBanner.setVisibility(active?View.VISIBLE:View.GONE);
-  if(active)aiBanner.setText("AI ASSISTANT WORKING · TAP TO OPEN OR STOP");
+  if(active)aiBanner.setText("AI WORKING · TAP TO VIEW OR STOP");
  if(aiRefresh!=null)aiRefresh.run();
  updateAiFab();
  }
@@ -649,7 +649,7 @@ public class MainActivity extends Activity {
   SharedPreferences prefs=getPreferences(0);
   String p=prefs.getString("ai_provider",OrionAssistant.ANTHROPIC);
   boolean ok=prefs.getBoolean("ai_verified_"+p,false)&&OrionAssistant.hasKey(prefs,p)&&!geckoIncognito;
-  aiFab.setVisibility(ok?View.VISIBLE:View.GONE);if(ok)keepFabClear();
+  aiFab.setVisibility(ok&&!aiPageShowing()?View.VISIBLE:View.GONE);if(ok)keepFabClear();
  }
  void aiVerifyKey(String p,String key,LinearLayout cfg){
   Toast.makeText(this,"Checking key…",Toast.LENGTH_SHORT).show();
@@ -767,18 +767,22 @@ public class MainActivity extends Activity {
  }
  // Full-page AI answer in the browser content area (toolbar and tabs stay). Model output is untrusted:
  // rendered as plain text with a tiny markdown subset; links open only after confirmation.
- View aiPage;String lastAiTask;
+ View aiPage;String lastAiTask;int aiShownLen=-1;
  boolean aiPageShowing(){return aiPage!=null&&aiPage.getParent()!=null;}
- void closeAiPage(){if(aiPage!=null&&aiPage.getParent()!=null)((android.view.ViewGroup)aiPage.getParent()).removeView(aiPage);aiPage=null;aiRefresh=null;}
+ void closeAiPage(){if(aiPage!=null&&aiPage.getParent()!=null)((android.view.ViewGroup)aiPage.getParent()).removeView(aiPage);aiPage=null;aiRefresh=null;updateAiFab();}
  CharSequence aiFormat(String raw){
   android.text.SpannableStringBuilder b=new android.text.SpannableStringBuilder();
   java.util.regex.Pattern inline=java.util.regex.Pattern.compile("\\*\\*([^*\\n]{1,300})\\*\\*|`([^`\\n]{1,300})`|\\[([^\\]\\n]{1,200})\\]\\((https?://[^)\\s]{1,2000})\\)|(https?://[^\\s<>()\"']{3,2000})");
-  boolean code=false;
+  boolean code=false,skipBlank=false;
   for(String line:raw.split("\n",-1)){
    if(line.trim().startsWith("```")){code=!code;continue;}
    int start=b.length();
    if(code){b.append(line).append('\n');b.setSpan(new android.text.style.TypefaceSpan("monospace"),start,b.length(),0);b.setSpan(new android.text.style.BackgroundColorSpan(Theme.panel),start,b.length(),0);continue;}
    String t=line;float size=1f;boolean head=false,you=false;
+   if(t.startsWith("Tool: ")){b.append(aiStep(t.substring(6)));b.setSpan(new android.text.style.ForegroundColorSpan(Theme.sub),start,b.length(),0);b.setSpan(new android.text.style.RelativeSizeSpan(0.82f),start,b.length(),0);b.append('\n');skipBlank=true;continue;}
+   if(t.isEmpty()&&skipBlank)continue;
+   skipBlank=false;
+   if(t.startsWith("Assistant: "))t=t.substring(11);
    if(t.startsWith("You: ")){you=true;}
    if(t.matches("^#{1,3} .*")){int h=t.indexOf(' ');size=h==1?1.35f:h==2?1.2f:1.1f;head=true;t=t.substring(h+1);}
    else if(t.matches("^\\s*[-*] .*")){t="  •  "+t.replaceFirst("^\\s*[-*] ","");}
@@ -799,6 +803,21 @@ public class MainActivity extends Activity {
    b.append('\n');
   }
   return b;
+ }
+ // One short muted line per tool step instead of raw tool logs.
+ String aiStep(String s){
+  s=s.replaceAll("\\s*\\((always allowed|allowed once|allowed|asked)\\)\\s*$","");
+  int dot=s.indexOf(" · ");String name=dot<0?s:s.substring(0,dot),arg=dot<0?"":s.substring(dot+3);
+  if(name.equals("navigate")){Uri u=Uri.parse(arg);String host=u.getHost(),q=null;try{q=u.getQueryParameter("q");}catch(Exception ignored){}
+   if(q!=null&&host!=null&&(host.contains("google.")||host.contains("bing.")||host.contains("duckduckgo.")))return "🔎  Searched: "+q;
+   return "↗  Opened "+(host==null?arg:host);}
+  if(name.equals("page_text"))return "📄  Read the page";
+  if(name.equals("click"))return "👆  Clicked on the page";
+  if(name.equals("type"))return "⌨  Typed into the page";
+  if(name.equals("scroll"))return "↕  Scrolled";
+  if(name.equals("tabs")||name.equals("browser_info"))return "🗂  Checked open tabs";
+  if(name.equals("back")||name.equals("forward")||name.equals("reload"))return "↺  "+name.substring(0,1).toUpperCase(Locale.ROOT)+name.substring(1);
+  return "⚙  "+(s.length()>80?s.substring(0,80)+"…":s);
  }
  void aiOpenLink(String url){
   Uri u=Uri.parse(url);String sc=u.getScheme()==null?"":u.getScheme().toLowerCase(Locale.ROOT);
@@ -821,8 +840,8 @@ public class MainActivity extends Activity {
   TextView tv=new TextView(this);tv.setTextSize(16);tv.setTextColor(Theme.text);tv.setLineSpacing(0,1.15f);tv.setTextIsSelectable(true);tv.setLinksClickable(true);tv.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());tv.setPadding(dp(2),dp(8),dp(2),dp(16));
   scroll.addView(tv);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   HorizontalScrollView barScroll=new HorizontalScrollView(this);LinearLayout bar=new LinearLayout(this);bar.setPadding(0,dp(6),0,0);barScroll.addView(bar);
-  Button stop=aiPageButton("Stop",v->{if(assistant.running()){assistant.stop();updateAiBanner();}});
-  Button follow=aiPageButton("Ask a follow-up",v->{if(!aiAddr)aiToggleMode();else{address.requestFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(address,0);}});
+  Button stop=aiPageButton("Stop",v->{if(assistant.running()){assistant.stop();updateAiBanner();Toast.makeText(this,"Stopped",Toast.LENGTH_SHORT).show();}});
+  Button follow=aiPageButton("Ask a follow-up",v->{if(!aiAddr)aiToggleMode();else{address.setText("");address.requestFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(address,0);}});
   Button copy=aiPageButton("Copy",v->copyText("Orion AI",assistant.transcript()));
   Button retry=aiPageButton("Retry",v->{if(lastAiTask!=null&&!assistant.running())aiSubmit(lastAiTask,null);});
   Button settings=aiPageButton("Settings",v->{closeAiPage();aiConnectSettings();});
@@ -835,10 +854,11 @@ public class MainActivity extends Activity {
    stop.setVisibility(run?View.VISIBLE:View.GONE);follow.setVisibility(run?View.GONE:View.VISIBLE);
    String tail=t.length()>400?t.substring(t.length()-400):t;String tl=tail.toLowerCase(Locale.ROOT);
    retry.setVisibility(!run&&lastAiTask!=null&&(tl.contains("503")||tl.contains("overloaded")||tl.contains("unavailable")||tl.contains("error")||tl.contains("timed out"))?View.VISIBLE:View.GONE);
-   scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+   if(run||t.length()!=aiShownLen)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));aiShownLen=t.length();
   };
-  aiPage=page;
+  aiPage=page;aiShownLen=-1;
   content.addView(page,new FrameLayout.LayoutParams(-1,-1));
+  if(aiFab!=null)aiFab.setVisibility(View.GONE);
   aiRefresh.run();
  }
 
@@ -902,6 +922,8 @@ public class MainActivity extends Activity {
  }
  HorizontalScrollView urlTools;
  boolean aiAddr=false;String aiSavedAddr="",aiSavedHint="";
+ // Page-driven address updates: while the bar is the AI prompt, remember the URL for when AI mode exits instead of overwriting what the user is typing.
+ void pageAddress(String url){if(aiAddr){aiSavedAddr=url;return;}if(!address.hasFocus())address.setText(url);}
  void submit(){if(aiAddr){String q=address.getText().toString().trim();if(!q.isEmpty())aiSubmit(q,()->address.setText(""));return;}closeAiPage();navigate(address.getText().toString());address.clearFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);}
  Button button(String glyph,String label,Runnable r,boolean weight){Button b=new Button(this);b.setText("");b.setContentDescription(label);b.setTooltipText(label);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(0,0,0,0);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,24)));b.setCompoundDrawables(null,new Glyph(glyph),null,null);b.setGravity(Gravity.CENTER);b.setPadding(0,dp(12),0,0);bar.addView(b,new LinearLayout.LayoutParams(weight?0:dp(48),dp(48),weight?1:0));b.setOnClickListener(v->r.run());return b;}
  class Glyph extends Drawable {final String kind;final Paint p=new Paint(3);Glyph(String k){kind=k;setBounds(0,0,dp(24),dp(24));}public void draw(Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);p.setColor(Theme.icon);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStyle(Paint.Style.STROKE);Path a=new Path();switch(kind){case "back":a.moveTo(14,5);a.lineTo(7,12);a.lineTo(14,19);a.moveTo(7,12);a.lineTo(21,12);break;case "forward":case "go":a.moveTo(10,5);a.lineTo(17,12);a.lineTo(10,19);a.moveTo(3,12);a.lineTo(17,12);break;case "bookmark":a.moveTo(6,3);a.lineTo(18,3);a.lineTo(18,21);a.lineTo(12,16);a.lineTo(6,21);a.close();break;case "reload":c.drawArc(4,4,20,20,-45,300,false,p);a.moveTo(20,4);a.lineTo(20,10);a.lineTo(14,10);break;case "plus":a.moveTo(12,4);a.lineTo(12,20);a.moveTo(4,12);a.lineTo(20,12);break;case "share":a.moveTo(12,15);a.lineTo(12,3);a.moveTo(7,8);a.lineTo(12,3);a.lineTo(17,8);a.moveTo(5,13);a.lineTo(5,21);a.lineTo(19,21);a.lineTo(19,13);break;case "find":c.drawCircle(10,10,6,p);a.moveTo(15,15);a.lineTo(21,21);break;case "home":a.moveTo(3,11);a.lineTo(12,3);a.lineTo(21,11);a.lineTo(21,21);a.lineTo(3,21);a.close();break;case "orion":p.setColor(Theme.accent);p.setStyle(Paint.Style.FILL);c.drawCircle(12,12,11,p);p.setColor(0xff26354e);c.drawCircle(12,12,8,p);p.setColor(0xfff5faff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.5f);c.drawCircle(12,12,5,p);break;case "tabs":c.drawRoundRect(3,3,21,21,4,4,p);p.setStyle(Paint.Style.FILL);p.setTextSize(11);p.setTextAlign(Paint.Align.CENTER);c.drawText(""+tabs.size(),12,16,p);break;default:p.setStyle(Paint.Style.FILL);for(int i=5;i<=19;i+=7)c.drawCircle(12,i,1.6f,p);}c.drawPath(a,p);c.restore();}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return PixelFormat.TRANSLUCENT;}}
@@ -1016,7 +1038,7 @@ public class MainActivity extends Activity {
      return null;
     }
     @Override public void onLocationChange(org.mozilla.geckoview.GeckoSession sess,String url,java.util.List<org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission> permissions,Boolean hasUserGesture){
-     if(geckoActive&&geckoSession==sess){geckoAddress=url;if(!geckoIncognito)recordVisit(url);if(!geckoIncognito)saveSession();if(!address.hasFocus())address.setText(allowed(url)?url:"");}
+     if(geckoActive&&geckoSession==sess){geckoAddress=url;if(!geckoIncognito)recordVisit(url);if(!geckoIncognito)saveSession();pageAddress(allowed(url)?url:"");}
     }
     @Override public void onCanGoBack(org.mozilla.geckoview.GeckoSession sess,boolean canGoBack){
      if(geckoActive&&geckoSession==sess){geckoCanGoBack=canGoBack;back.setEnabled(canGoBack);}
@@ -1033,7 +1055,7 @@ public class MainActivity extends Activity {
     });
     session.setProgressDelegate(new org.mozilla.geckoview.GeckoSession.ProgressDelegate(){
     @Override public void onPageStart(org.mozilla.geckoview.GeckoSession sess,String url){
-     if(geckoActive&&geckoSession==sess){geckoAddress=url;progress.setProgress(0);progress.setVisibility(View.VISIBLE);if(!address.hasFocus())address.setText(url);}
+     if(geckoActive&&geckoSession==sess){geckoAddress=url;progress.setProgress(0);progress.setVisibility(View.VISIBLE);pageAddress(url);}
     }
     @Override public void onSessionStateChange(org.mozilla.geckoview.GeckoSession sess,org.mozilla.geckoview.GeckoSession.SessionState sessionState){
      if(!geckoActive||geckoSession!=sess||geckoIncognito||incognito||sessionState==null)return;
@@ -1805,7 +1827,7 @@ public class MainActivity extends Activity {
   }else loadWebUrl(current(),url);
  }
  void newTab(){if(tabs.size()>=20){Toast.makeText(this,"20 tabs open. Close a tab first.",Toast.LENGTH_SHORT).show();return;}WebView w=new WebView(this);WebSettings s=w.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSafeBrowsingEnabled(true);CookieManager.getInstance().setAcceptThirdPartyCookies(w,false);
- w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){WebResourceResponse local=serveLocal(request.getUrl());if(local!=null)return local;if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString())){if(r.isForMainFrame()&&v==current()&&(r.hasGesture()||SystemClock.uptimeMillis()-lastUserTouch<5000))openExternalApp(r.getUrl().toString());return true;}if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){return recoverRenderer(v);}@Override public void onReceivedHttpAuthRequest(WebView v,HttpAuthHandler h,String host,String realm){if(v!=current()){h.cancel();return;}httpAuth(host,realm,(u,p)->h.proceed(u,p),()->h.cancel());}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);syncRestore(v,u);if(!geckoActive&&selected>=0&&v==current()){if(!address.hasFocus())address.setText(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:Theme.text);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
+ w.setWebViewClient(new WebViewClient(){@Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest request){WebResourceResponse local=serveLocal(request.getUrl());if(local!=null)return local;if(!request.isForMainFrame()&&((getPreferences(0).getBoolean("adblock",true)&&AdBlocker.blocks(request.getUrl().getHost()))||(getPreferences(0).getBoolean("youtube_ads",true)&&youtubeAd(request.getUrl()))))return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));return super.shouldInterceptRequest(v,request);}@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!allowed(r.getUrl().toString())){if(r.isForMainFrame()&&v==current()&&(r.hasGesture()||SystemClock.uptimeMillis()-lastUserTouch<5000))openExternalApp(r.getUrl().toString());return true;}if(r.isForMainFrame()&&!geckoActive&&v==current()){String rw=rewriteUrl(r.getUrl().toString());if(!rw.equals(r.getUrl().toString())){loadWebUrl(v,rw);return true;}}if(r.isForMainFrame()&&"http".equalsIgnoreCase(r.getUrl().getScheme())){if(!"http".equalsIgnoreCase(Uri.parse(v.getUrl()==null?"":v.getUrl()).getScheme())||!Objects.equals(Uri.parse(v.getUrl()==null?"":v.getUrl()).getHost(),r.getUrl().getHost())){if(!geckoActive&&v==current())navigate(r.getUrl().toString());return true;}}return false;}@Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){return recoverRenderer(v);}@Override public void onReceivedHttpAuthRequest(WebView v,HttpAuthHandler h,String host,String realm){if(v!=current()){h.cancel();return;}httpAuth(host,realm,(u,p)->h.proceed(u,p),()->h.cancel());}@Override public void onPageFinished(WebView v,String u){ytInject(v,u);autofillCheck(v,u);syncRestore(v,u);if(!geckoActive&&selected>=0&&v==current()){pageAddress(allowed(u)?u:"");recordVisit(u);address.setTextColor(u!=null&&u.startsWith("http://")?0xffffcf80:Theme.text);back.setEnabled(v.canGoBack());forward.setEnabled(v.canGoForward());}if(getPreferences(0).getBoolean("zero_cache",false))v.clearCache(true);Integer y=pendingScroll.remove(v);if(y!=null&&y>0)v.postDelayed(()->v.scrollTo(0,y),250);if(!geckoIncognito)saveSession();}});
  w.setOnLongClickListener(v->webLongPress(w));w.setWebChromeClient(new WebChromeClient(){@Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams params){return webFileChooser(cb,params);}@Override public void onShowCustomView(View view,CustomViewCallback cb){enterWebFullscreen(view,cb);}@Override public void onHideCustomView(){exitWebFullscreen();}@Override public void onProgressChanged(WebView v,int p){if(selected>=0&&v==current()){progress.setProgress(p);progress.setVisibility(p<100?View.VISIBLE:View.INVISIBLE);}}@Override public void onPermissionRequest(PermissionRequest r){mediaPermission(w,r);}@Override public void onPermissionRequestCanceled(PermissionRequest r){if(pendingMedia==r)pendingMedia=null;}@Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback cb){locationPermission(w,origin,cb); }});
  w.setDownloadListener((url,ua,disposition,mime,length)->downloadPage(url,disposition,mime));applySettings(w);tabs.add(w);show(tabs.size()-1);home(w);saveSession();}
  PermissionRequest pendingMedia; WebView permissionTab; String[] mediaResources; GeolocationPermissions.Callback pendingLocation; String locationOrigin;
