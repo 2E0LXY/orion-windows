@@ -844,7 +844,7 @@ public class MainActivity extends Activity {
   else if(action==3){if(homeOverlay!=null)originalHome();else reloadActive();}
   else if(action==4)showDownloadPanel();
  }
- @Override public boolean dispatchTouchEvent(MotionEvent event){
+ @Override public boolean dispatchTouchEvent(MotionEvent event){if(event.getActionMasked()==MotionEvent.ACTION_UP)lastUserTouch=SystemClock.uptimeMillis();
   int phase=event.getActionMasked();
   if(phase==MotionEvent.ACTION_DOWN){
    gestureCaptured=false;gestureAction=0;
@@ -2194,7 +2194,6 @@ public class MainActivity extends Activity {
  }
  void clearBrowsingData(){new AlertDialog.Builder(this).setTitle("Clear browsing data?").setMessage("Clear normal WebView cookies, site storage, cache and tab history, plus Orion recent URL history. GeckoView data may require separate clearing. This may sign you out. Bookmarks are retained.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,i)->{WebStorage.getInstance().deleteAllData();getPreferences(0).edit().remove("recent_history").apply();clearSavedSession();for(WebView w:tabs){w.clearCache(true);w.clearHistory();w.clearFormData();}CookieManager cookies=CookieManager.getInstance();cookies.removeAllCookies(removed->{cookies.flush();if(!isFinishing()&&!isDestroyed())Toast.makeText(this,"Normal WebView cookies, site data and Orion recent history cleared",Toast.LENGTH_LONG).show();});}).show();}
  long lastUserTouch;
- @Override public boolean dispatchTouchEvent(MotionEvent ev){if(ev.getActionMasked()==MotionEvent.ACTION_UP)lastUserTouch=SystemClock.uptimeMillis();return super.dispatchTouchEvent(ev);}
  @Override public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);refreshTabletTabs();if(aiFab!=null)aiFab.post(()->{View p=(View)aiFab.getParent();if(p==null)return;aiFab.setX(Math.max(0,Math.min(aiFab.getX(),p.getWidth()-aiFab.getWidth())));aiFab.setY(Math.max(0,Math.min(aiFab.getY(),p.getHeight()-aiFab.getHeight())));keepFabClear();});}
  @Override public void onBackPressed(){if(fullView!=null){exitWebFullscreen();return;}if(aiPageShowing()){closeAiPage();if(aiAddr)aiExitMode();return;}if(geckoFull&&geckoSession!=null){geckoSession.exitFullScreen();return;}if(address.hasFocus()){address.clearFocus();return;}if(geckoActive){if(geckoCanGoBack)geckoGoBack();else closeGecko();return;}if(selected>=0&&current().canGoBack()){current().goBack();return;}super.onBackPressed();}
  @Override protected void onPause(){resumedNow=false;flushSession();if(sync!=null&&sync.enabled()&&!geckoIncognito)sync.syncNow(true);if(!geckoActive&&selected>=0&&selected<tabs.size()&&!getPreferences(0).getBoolean("bg_play",true))tabs.get(selected).onPause();super.onPause();}
