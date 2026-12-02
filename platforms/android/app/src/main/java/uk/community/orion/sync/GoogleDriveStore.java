@@ -10,7 +10,10 @@ import org.json.JSONObject;
 
 /** DriveStore over the Drive v3 REST API, limited to the hidden appDataFolder (scope drive.appdata). */
 public final class GoogleDriveStore implements DriveStore {
- public interface Token { String get() throws IOException; }
+ public interface Token { String get() throws IOException; default void invalidate(String bad) {} }
+ private interface Op<T> { T run() throws IOException; }
+ private <T> T retry(Op<T> op) throws IOException { try { return op.run(); } catch (AuthExpired e) { token.invalidate(lastToken); return op.run(); } }
+ private volatile String lastToken;
  public static final class AuthExpired extends IOException { AuthExpired(){super("Google sign-in expired");} }
  private static final String API="https://www.googleapis.com/drive/v3/files",UPLOAD="https://www.googleapis.com/upload/drive/v3/files";
  private final Token token;
@@ -21,7 +24,7 @@ public final class GoogleDriveStore implements DriveStore {
   c.setRequestMethod("PATCH".equals(method)?"POST":method);
   if("PATCH".equals(method))c.setRequestProperty("X-HTTP-Method-Override","PATCH");
   c.setConnectTimeout(15000);c.setReadTimeout(30000);c.setInstanceFollowRedirects(true);
-  c.setRequestProperty("Authorization","Bearer "+token.get());
+  String t=token.get();lastToken=t;c.setRequestProperty("Authorization","Bearer "+t);
   return c;
  }
  private static byte[] body(HttpURLConnection c,int limit)throws IOException{
@@ -33,7 +36,8 @@ public final class GoogleDriveStore implements DriveStore {
   if(code>=400){String msg=out.toString("UTF-8");throw new IOException("Drive "+code+": "+(msg.length()>200?msg.substring(0,200):msg));}
   return out.toByteArray();
  }
- @Override public List<FileInfo> list()throws IOException{
+ @Override public List<FileInfo> list()throws IOException{return retry(this::listOnce);}
+ private List<FileInfo> listOnce()throws IOException{
   List<FileInfo> out=new ArrayList<>();String page=null;
   do{
    String url=API+"?spaces=appDataFolder&pageSize=1000&fields="+URLEncoder.encode("nextPageToken,files(id,name,createdTime)","UTF-8")+(page==null?"":"&pageToken="+URLEncoder.encode(page,"UTF-8"));
@@ -49,11 +53,13 @@ public final class GoogleDriveStore implements DriveStore {
   }while(page!=null&&out.size()<10000);
   return out;
  }
- @Override public byte[] read(String id)throws IOException{
+ @Override public byte[] read(String id)throws IOException{return retry(()->readOnce(id));}
+ private byte[] readOnce(String id)throws IOException{
   HttpURLConnection c=open(API+"/"+URLEncoder.encode(id,"UTF-8")+"?alt=media","GET");
   try{return body(c,SyncEngine.MAX_FILE+1);}finally{c.disconnect();}
  }
- @Override public String write(String name,byte[] data,String existingId)throws IOException{
+ @Override public String write(String name,byte[] data,String existingId)throws IOException{return retry(()->writeOnce(name,data,existingId));}
+ private String writeOnce(String name,byte[] data,String existingId)throws IOException{
   if(existingId!=null){
    HttpURLConnection c=open(UPLOAD+"/"+URLEncoder.encode(existingId,"UTF-8")+"?uploadType=media&fields=id","PATCH");
    try{c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setFixedLengthStreamingMode(data.length);
@@ -74,7 +80,8 @@ public final class GoogleDriveStore implements DriveStore {
    return new JSONObject(new String(body(c,1<<16),StandardCharsets.UTF_8)).getString("id");
   }catch(IOException e){throw e;}catch(Exception e){throw new IOException(e);}finally{c.disconnect();}
  }
- @Override public void delete(String id)throws IOException{
+ @Override public void delete(String id)throws IOException{retry(()->{deleteOnce(id);return null;});}
+ private void deleteOnce(String id)throws IOException{
   HttpURLConnection c=open(API+"/"+URLEncoder.encode(id,"UTF-8"),"DELETE");
   try{int code=c.getResponseCode();if(code==401)throw new AuthExpired();if(code>=400&&code!=404)throw new IOException("Drive delete "+code);}finally{c.disconnect();}
  }

@@ -33,8 +33,9 @@ public final class SyncEngine {
    if(!f.name.startsWith(prefix)||!f.name.endsWith(".json"))continue;
    String owner=f.name.substring(prefix.length(),f.name.length()-5);
    if(!owner.matches("[A-Za-z0-9_-]{4,64}"))continue;
+   byte[] data=store.read(f.id); // transport/auth errors abort the pass
+   if(data.length>MAX_FILE)continue;
    try{
-    byte[] data=store.read(f.id);if(data.length>MAX_FILE)continue;
     JSONObject root=new JSONObject(new String(data,StandardCharsets.UTF_8));
     if(root.getInt("v")!=1||!category.equals(root.getString("category"))||!owner.equals(root.getString("device")))continue;
     JSONObject recs=root.getJSONObject("records");
@@ -46,6 +47,20 @@ public final class SyncEngine {
    }catch(Exception ignored){/* one bad device file must not break sync */}
   }
   return merged;
+ }
+
+ /** Records in this device's own file, or empty if it has none. Parse errors give empty; transport errors throw. */
+ public Map<String,Rec> own(String category)throws IOException{
+  check(category);String name=fileName(category,device);Map<String,Rec> out=new HashMap<>();
+  for(DriveStore.FileInfo f:store.list()){
+   if(!f.name.equals(name))continue;
+   byte[] data=store.read(f.id);if(data.length>MAX_FILE)break;
+   try{JSONObject root=new JSONObject(new String(data,StandardCharsets.UTF_8));JSONObject recs=root.getJSONObject("records");
+    for(Iterator<String> it=recs.keys();it.hasNext();){String id=it.next();JSONObject r=recs.getJSONObject(id);out.put(id,new Rec(id,r.getLong("l"),r.optBoolean("d",false),device,r.optString("p","")));}
+   }catch(Exception ignored){}
+   break;
+  }
+  return out;
  }
 
  /** Replaces this device's file for the category with the records it owns. */

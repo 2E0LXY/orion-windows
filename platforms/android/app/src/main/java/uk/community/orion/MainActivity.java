@@ -320,11 +320,11 @@ public class MainActivity extends Activity {
    settingRow(panel,"Tabs from other devices","Open what you had open elsewhere",()->otherDevicesTabs());
    settingRow(panel,"Device name",sync.deviceName(),()->promptText("Device name",sync.deviceName(),false,v->p.edit().putString("sync_name",v.trim()).apply()));
    settingRow(panel,"Turn off sync on this device","Keeps your data in Drive for your other devices",()->{sync.signOut();syncStatusView.setText("Off");});
-   settingRow(panel,"Remove this device","Deletes this device's synced data from Drive and turns sync off",()->new AlertDialog.Builder(this).setTitle("Remove this device?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->sync.forgetThisDevice(()->syncStatusView.setText("Off"))).show());
+   settingRow(panel,"Remove this device's data","Deletes the files this device synced to Drive and turns sync off here. Other devices are not locked out",()->new AlertDialog.Builder(this).setTitle("Remove this device?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->sync.forgetThisDevice(()->syncStatusView.setText("Off"))).show());
   }
   section(panel,"WHAT TO SYNC");
   toggle(panel,"Open tabs and scroll position (hand-off)","sync_cat_tabs",true);
-  toggle(panel,"Text typed into forms on the current page","sync_cat_form",true);
+  toggle(panel,"Text typed into forms on the current page (off by default; password and card fields are never included)","sync_cat_form",false);
   toggle(panel,"Settings (Shields, theme, toolbar, AI choices)","sync_cat_settings",true);
   toggle(panel,"Bookmarks","sync_cat_bookmarks",true);
   toggle(panel,"History","sync_cat_history",true);

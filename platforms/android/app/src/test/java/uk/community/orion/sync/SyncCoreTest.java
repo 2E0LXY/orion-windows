@@ -129,4 +129,27 @@ public class SyncCoreTest {
   // Unchanged second pass writes nothing new.
   assertFalse(SyncData.merge("devA",ra2.own,ra2.local,ra2.known,a.pull("bookmarks")).ownChanged);
  }
+
+ @Test public void historyEvictionIsNotADeleteAndOwnIsCapped()throws Exception{
+  Map<String,String> known=new HashMap<>();known.put("a","A");known.put("b","B");
+  Map<String,SyncEngine.Rec> own=new HashMap<>();own.put("a",new SyncEngine.Rec("a",1,false,"devA","A"));own.put("b",new SyncEngine.Rec("b",2,false,"devA","B"));
+  Map<String,String> local=Collections.singletonMap("a","A"); // b evicted locally
+  SyncData.Result r=SyncData.merge("devA",own,local,known,new HashMap<>(),false,10);
+  assertFalse(r.own.containsKey("b"));
+  for(SyncEngine.Rec x:r.own.values())assertFalse(x.deleted);
+  Map<String,String> many=new HashMap<>();for(int i=0;i<20;i++)many.put("k"+i,"v"+i);
+  assertEquals(5,SyncData.merge("devA",new HashMap<>(),many,new HashMap<>(),new HashMap<>(),false,5).own.size());
+ }
+
+ @Test public void ownRecordsRecoverableAndTransportErrorsAbort()throws Exception{
+  MemStore st=new MemStore();SyncEngine a=new SyncEngine(st,"devA");
+  a.push("bookmarks",Collections.singletonList(new SyncEngine.Rec("x",7,false,"devA","p")));
+  assertEquals(7,a.own("bookmarks").get("x").lamport);
+  DriveStore broken=new DriveStore(){
+   public List<FileInfo> list()throws IOException{return st.list();}
+   public byte[] read(String id)throws IOException{throw new IOException("network down");}
+   public String write(String n,byte[] d,String e)throws IOException{throw new IOException();}
+   public void delete(String id)throws IOException{}};
+  try{new SyncEngine(broken,"devB").pull("bookmarks");fail("pull must not hide transport errors");}catch(IOException expected){}
+ }
 }

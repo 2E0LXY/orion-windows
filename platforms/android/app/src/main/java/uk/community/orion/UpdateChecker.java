@@ -151,7 +151,7 @@ final class UpdateChecker {
     int id=installer.createSession(params);session=installer.openSession(id);
     MessageDigest digest=MessageDigest.getInstance("SHA-256");
     File part=null;
-    try{part=segmented(app,info.apkUrl);}catch(Exception ex){part=null;}
+    try{part=segmented(app,info.apkUrl);}catch(Exception ex){part=null;ParallelDownload.State st=shown;if(st!=null&&st.cancelled.get())throw new IOException("Cancelled");}
     if(part!=null){
      try(InputStream in=new FileInputStream(part);OutputStream out=session.openWrite("orion-update.apk",0,-1)){
       byte[] buf=new byte[65536];int n;
@@ -164,6 +164,7 @@ final class UpdateChecker {
          try(InputStream in=c.getInputStream();OutputStream out=session.openWrite("orion-update.apk",0,-1)){
           byte[] buf=new byte[65536];int n;
           while((n=in.read(buf))!=-1){
+           {ParallelDownload.State st=shown;if(st!=null&&st.cancelled.get())throw new IOException("Cancelled");}
            out.write(buf,0,n);digest.update(buf,0,n);done+=n;
            int percent=total>0?(int)Math.min(100,done*100/total):-1;
            if(percent!=lastPercent){lastPercent=percent;status("Downloading update"+(percent>=0?" · "+percent+"%":""),false);}
@@ -180,7 +181,7 @@ final class UpdateChecker {
     status("Verified · confirm the install when Android asks",false);
     {ParallelDownload.State st=shown;if(st!=null){st.status="Verified · installing";st.success=true;st.finished=true;}}
     session.commit(pending.getIntentSender());session.close();session=null;
-    busy.set(false);
+    // busy stays set until UpdateReceiver gets a terminal status (success, failure or abort).
    }catch(Exception e){
     if(session!=null){try{session.abandon();}catch(Exception ignored){}}
     busy.set(false);

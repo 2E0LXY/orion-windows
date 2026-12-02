@@ -48,7 +48,7 @@ final class OrionSync {
  OrionSync(Activity a, SharedPreferences p, Ui ui) { activity = a; prefs = p; this.ui = ui; }
 
  boolean enabled() { return prefs.getBoolean("sync_on", false) && OrionAssistant.loadKey(prefs, "sync_data") != null; }
- boolean cat(String c) { return prefs.getBoolean("sync_cat_" + c, true); }
+ boolean cat(String c) { return prefs.getBoolean("sync_cat_" + c, !"form".equals(c)); }
  String deviceId() {
   String id = prefs.getString("sync_dev", null);
   if (id == null || !id.matches("[A-Za-z0-9_-]{4,64}")) { id = "a" + UUID.randomUUID().toString().replace("-", "").substring(0, 15); prefs.edit().putString("sync_dev", id).apply(); }
@@ -104,7 +104,20 @@ final class OrionSync {
   } catch (IOException e) { throw e; } catch (Exception e) { throw new IOException(explain(e)); }
  }
 
- DriveStore store() { return new GoogleDriveStore(this::token); }
+ DriveStore store() {
+  return new GoogleDriveStore(new GoogleDriveStore.Token() {
+   public String get() throws IOException { return token(); }
+   public void invalidate(String bad) {
+    token = null;
+    if (bad != null) try { com.google.android.gms.tasks.Tasks.await(com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(activity.getApplicationContext())
+     .clearToken(com.google.android.gms.auth.api.identity.ClearTokenRequest.builder().setToken(bad).build()), 15, TimeUnit.SECONDS); } catch (Exception ignored) {}
+   }
+  });
+ }
+ /** Bumped on sign-out/forget; a worker that started under an older generation must not write or apply anything. */
+ private final java.util.concurrent.atomic.AtomicInteger generation = new java.util.concurrent.atomic.AtomicInteger();
+ static final class Cancelled extends IOException { Cancelled() { super("Sync was turned off"); } }
+ private static void alive(int gen, java.util.concurrent.atomic.AtomicInteger g) throws Cancelled { if (g.get() != gen) throw new Cancelled(); }
 
  /** First-time setup on this device: unlock or create the account key with the passphrase. Background thread. */
  void unlock(char[] passphrase, Runnable ok, java.util.function.Consumer<String> fail) {
@@ -120,6 +133,7 @@ final class OrionSync {
  }
 
  void signOut() {
+  generation.incrementAndGet();
   OrionAssistant.clearKey(prefs, "sync_data");
   prefs.edit().putBoolean("sync_on", false).putBoolean("sync_signed_in", false).apply();
   token = null;
@@ -128,10 +142,15 @@ final class OrionSync {
  }
 
  /** Remove this device's synced files from Drive, then sign out locally. */
+ /** Deletes the synced files this device wrote. Not revocation: any device that still has the passphrase can sync again. */
  void forgetThisDevice(Runnable done) {
   new Thread(() -> {
-   try { String suffix = "-" + deviceId() + ".json"; DriveStore s = store(); for (DriveStore.FileInfo f : s.list()) if (f.name.startsWith("orion-") && f.name.endsWith(suffix)) s.delete(f.id); } catch (Exception ignored) {}
-   main.post(() -> { signOut(); done.run(); });
+   generation.incrementAndGet();
+   String err = null;
+   try { String suffix = "-" + deviceId() + ".json"; DriveStore s = store(); for (DriveStore.FileInfo f : s.list()) if (f.name.startsWith("orion-") && f.name.endsWith(suffix)) s.delete(f.id); }
+   catch (Exception e) { err = "Could not delete everything from Drive: " + explain(e) + ". Sync is now off on this device."; }
+   final String msg = err;
+   main.post(() -> { signOut(); if (msg != null) android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_LONG).show(); done.run(); });
   }, "orion-sync-forget").start();
  }
 
@@ -143,27 +162,29 @@ final class OrionSync {
   else background(null);
  }
  private void background(JSONObject session) {
+  final int gen = generation.get();
   new Thread(() -> {
    boolean settingsChanged = false, listsChanged = false; String result;
    try {
     byte[] key = android.util.Base64.decode(OrionAssistant.loadKey(prefs, "sync_data"), android.util.Base64.NO_WRAP);
     SyncEngine engine = new SyncEngine(store(), deviceId());
-    if (cat("settings")) settingsChanged = syncMap(engine, key, "settings", settingsLocal(), this::applySettings);
-    if (cat("bookmarks")) listsChanged |= syncMap(engine, key, "bookmarks", setLocal("bookmarks"), m -> applySet("bookmarks", m));
-    if (cat("readinglist")) listsChanged |= syncMap(engine, key, "readinglist", setLocal("reading_list"), m -> applySet("reading_list", m));
-    if (cat("history")) listsChanged |= syncMap(engine, key, "history", historyLocal(), this::applyHistory);
-    if (cat("tabs")) syncTabs(engine, key, session);
+    if (cat("settings")) settingsChanged = syncMap(gen, engine, key, "settings", settingsLocal(), this::applySettings, true, Integer.MAX_VALUE);
+    if (cat("bookmarks")) listsChanged |= syncMap(gen, engine, key, "bookmarks", setLocal("bookmarks"), m -> applySet("bookmarks", m), true, Integer.MAX_VALUE);
+    if (cat("readinglist")) listsChanged |= syncMap(gen, engine, key, "readinglist", setLocal("reading_list"), m -> applySet("reading_list", m), true, Integer.MAX_VALUE);
+    if (cat("history")) listsChanged |= syncMap(gen, engine, key, "history", historyLocal(), this::applyHistory, false, 300);
+    if (cat("tabs")) syncTabs(gen, engine, key, session);
     lastSync = System.currentTimeMillis();
     result = "Synced " + android.text.format.DateFormat.getTimeFormat(activity).format(new Date(lastSync));
-   } catch (Exception e) { result = "Sync failed: " + explain(e); }
+   } catch (Cancelled c) { result = "Off"; }
+   catch (Exception e) { result = "Sync failed: " + explain(e); }
    final String st = result; final boolean s = settingsChanged, l = listsChanged;
    status = st; running = false;
-   main.post(() -> ui.syncFinished(st, s, l));
+   main.post(() -> { if (generation.get() == gen) ui.syncFinished(st, s, l); });
   }, "orion-sync").start();
  }
 
  interface Apply { void apply(Map<String, String> local); }
- private boolean syncMap(SyncEngine engine, byte[] key, String category, Map<String, String> local, Apply apply) throws Exception {
+ private boolean syncMap(int gen, SyncEngine engine, byte[] key, String category, Map<String, String> local, Apply apply, boolean tombstones, int maxOwn) throws Exception {
   File f = new File(activity.getFilesDir(), "sync-state-" + category + ".json");
   Map<String, SyncEngine.Rec> own = new HashMap<>(); Map<String, String> known = new HashMap<>();
   if (f.isFile()) try {
@@ -171,6 +192,14 @@ final class OrionSync {
    JSONObject ow = o.getJSONObject("own"); for (Iterator<String> it = ow.keys(); it.hasNext(); ) { String id = it.next(); JSONObject r = ow.getJSONObject(id); own.put(id, new SyncEngine.Rec(id, r.getLong("l"), r.optBoolean("d"), deviceId(), r.optString("p"))); }
    JSONObject kn = o.getJSONObject("known"); for (Iterator<String> it = kn.keys(); it.hasNext(); ) { String id = it.next(); known.put(id, kn.getString(id)); }
   } catch (Exception ignored) { own.clear(); known.clear(); }
+  if (own.isEmpty()) {
+   // Local state missing (first run, reinstall, cleared data): recover what this device already published,
+   // so the next push does not erase it and its clocks keep counting up.
+   for (SyncEngine.Rec r : engine.own(category).values()) {
+    if (r.deleted) { own.put(r.id, r); continue; }
+    try { own.put(r.id, new SyncEngine.Rec(r.id, r.lamport, false, r.device, new String(SyncCrypto.open(key, category + "|" + r.id, r.payload), StandardCharsets.UTF_8))); } catch (Exception bad) {}
+   }
+  }
   Map<String, SyncEngine.Rec> merged = new HashMap<>();
   for (SyncEngine.Rec r : engine.pull(category).values()) {
    if (r.device.equals(deviceId())) continue; // our own copy is authoritative locally
@@ -178,12 +207,13 @@ final class OrionSync {
    try { merged.put(r.id, new SyncEngine.Rec(r.id, r.lamport, false, r.device, new String(SyncCrypto.open(key, category + "|" + r.id, r.payload), StandardCharsets.UTF_8))); }
    catch (Exception bad) { /* wrong key or tampered: ignore */ }
   }
-  if (!f.isFile()) {
-   // First sync of this category on this device: whatever is already in Drive wins over local defaults;
-   // only items that exist solely on this device are uploaded.
-   for (Map.Entry<String, String> e : local.entrySet()) if (merged.containsKey(e.getKey())) known.put(e.getKey(), e.getValue());
+  if (!f.isFile() || known.isEmpty()) {
+   // First sync of this category on this device (or lost state): what is already in Drive wins over local
+   // defaults; only items that exist solely on this device are uploaded.
+   for (Map.Entry<String, String> e : local.entrySet()) if (merged.containsKey(e.getKey()) || own.containsKey(e.getKey())) known.put(e.getKey(), e.getValue());
   }
-  SyncData.Result res = SyncData.merge(deviceId(), own, local, known, merged);
+  SyncData.Result res = SyncData.merge(deviceId(), own, local, known, merged, tombstones, maxOwn);
+  alive(gen, generation);
   if (res.ownChanged || !f.isFile()) {
    List<SyncEngine.Rec> sealed = new ArrayList<>();
    for (SyncEngine.Rec r : res.own.values()) sealed.add(r.deleted ? r : new SyncEngine.Rec(r.id, r.lamport, false, r.device, SyncCrypto.seal(key, category + "|" + r.id, r.payload.getBytes(StandardCharsets.UTF_8))));
@@ -193,9 +223,12 @@ final class OrionSync {
   for (SyncEngine.Rec r : res.own.values()) { JSONObject o = new JSONObject(); o.put("l", r.lamport); if (r.deleted) o.put("d", true); else o.put("p", r.payload); ow.put(r.id, o); }
   for (Map.Entry<String, String> e : res.known.entrySet()) kn.put(e.getKey(), e.getValue());
   out.put("own", ow); out.put("known", kn);
-  java.nio.file.Files.write(f.toPath(), out.toString().getBytes(StandardCharsets.UTF_8));
+  alive(gen, generation);
+  File tmp = new File(f.getPath() + ".tmp");
+  java.nio.file.Files.write(tmp.toPath(), out.toString().getBytes(StandardCharsets.UTF_8));
+  java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
   boolean changed = !res.local.equals(local);
-  if (changed) apply.apply(res.local);
+  if (changed) { alive(gen, generation); apply.apply(res.local); }
   return changed;
  }
 
@@ -235,7 +268,8 @@ final class OrionSync {
   e.apply();
  }
 
- private void syncTabs(SyncEngine engine, byte[] key, JSONObject session) throws Exception {
+ private void syncTabs(int gen, SyncEngine engine, byte[] key, JSONObject session) throws Exception {
+  alive(gen, generation);
   if (session != null) {
    session.put("device", deviceId()); session.put("name", deviceName()); session.put("time", System.currentTimeMillis());
    long lam = prefs.getLong("sync_tabs_l", 0) + 1; prefs.edit().putLong("sync_tabs_l", lam).apply();
@@ -246,8 +280,9 @@ final class OrionSync {
   DriveStore s = store();
   for (DriveStore.FileInfo f : s.list()) {
    if (!f.name.startsWith("orion-tabs-") || f.name.equals("orion-tabs-" + deviceId() + ".json")) continue;
+   byte[] raw = s.read(f.id);
    try {
-    JSONObject root = new JSONObject(new String(s.read(f.id), StandardCharsets.UTF_8));
+    JSONObject root = new JSONObject(new String(raw, StandardCharsets.UTF_8));
     String dev = root.getString("device"); if (!f.name.equals("orion-tabs-" + dev + ".json")) continue;
     JSONObject r = root.getJSONObject("records").optJSONObject("session"); if (r == null || r.optBoolean("d")) continue;
     JSONObject sess = new JSONObject(new String(SyncCrypto.open(key, "tabs|session", r.getString("p")), StandardCharsets.UTF_8));
@@ -256,6 +291,7 @@ final class OrionSync {
     if (newest == null || sess.optLong("time") > newest.optLong("time")) newest = sess;
    } catch (Exception ignored) {}
   }
+  alive(gen, generation);
   otherSessions = others;
   if (newest != null) {
    String dev = newest.optString("device"); long t = newest.optLong("time");

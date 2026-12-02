@@ -12,7 +12,10 @@ public final class SyncData {
   public final Map<String,String> local;public final Map<String,SyncEngine.Rec> own;public final Map<String,String> known;public final boolean ownChanged;
   Result(Map<String,String> l,Map<String,SyncEngine.Rec> o,Map<String,String> k,boolean c){local=l;own=o;known=k;ownChanged=c;}
  }
- public static Result merge(String device,Map<String,SyncEngine.Rec> own,Map<String,String> local,Map<String,String> known,Map<String,SyncEngine.Rec> merged){
+ public static Result merge(String device,Map<String,SyncEngine.Rec> own,Map<String,String> local,Map<String,String> known,Map<String,SyncEngine.Rec> merged){return merge(device,own,local,known,merged,true,Integer.MAX_VALUE);}
+ /** tombstones=false: items missing locally (e.g. evicted by a size cap) are simply no longer offered, never deleted elsewhere.
+  *  maxOwn caps how many live records this device keeps publishing (newest lamport first). */
+ public static Result merge(String device,Map<String,SyncEngine.Rec> own,Map<String,String> local,Map<String,String> known,Map<String,SyncEngine.Rec> merged,boolean tombstones,int maxOwn){
   Map<String,SyncEngine.Rec> mine=new HashMap<>(own);
   long clock=0;
   for(SyncEngine.Rec r:merged.values())clock=Math.max(clock,r.lamport);
@@ -22,7 +25,9 @@ public final class SyncData {
    String before=known.get(e.getKey());
    if(before==null||!before.equals(e.getValue())){mine.put(e.getKey(),new SyncEngine.Rec(e.getKey(),next,false,device,e.getValue()));changed=true;}
   }
-  for(String id:known.keySet())if(!local.containsKey(id)){mine.put(id,new SyncEngine.Rec(id,next,true,device,""));changed=true;}
+  if(tombstones){for(String id:known.keySet())if(!local.containsKey(id)){mine.put(id,new SyncEngine.Rec(id,next,true,device,""));changed=true;}}
+  else{for(String id:new ArrayList<>(mine.keySet()))if(!local.containsKey(id)&&known.containsKey(id)){mine.remove(id);changed=true;}}
+  if(mine.size()>maxOwn){List<SyncEngine.Rec> all=new ArrayList<>(mine.values());all.sort((x,y)->Long.compare(y.lamport,x.lamport));for(int i=maxOwn;i<all.size();i++)mine.remove(all.get(i).id);changed=true;}
   Map<String,SyncEngine.Rec> view=new HashMap<>(merged);
   for(SyncEngine.Rec r:mine.values()){SyncEngine.Rec cur=view.get(r.id);if(cur==null||r.lamport>cur.lamport||(r.lamport==cur.lamport&&r.device.compareTo(cur.device)>=0))view.put(r.id,r);}
   Map<String,String> out=new HashMap<>();
