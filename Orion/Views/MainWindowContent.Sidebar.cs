@@ -328,7 +328,18 @@ namespace Orion
             }
         }
 
-        private void ExtensionsButton_Click(object sender, RoutedEventArgs e) => OpenSettingsTab("Extensions");
+        private async void ExtensionsButton_Click(object sender, RoutedEventArgs e)
+        {
+            // Extensions run only on the WebKit engine for now (no CEF scheme handler or script bridge).
+            if (OrionBackend.IsBlinkEngine)
+            {
+                PopupDialogResult r = await PopupDialog.ShowMessageAsync(this, "Extensions",
+                    "Extensions are not available with the Blink (Chromium) engine yet. You can still manage installed extensions, but they will not run in pages.",
+                    primaryButton: "Manage anyway", closeButton: "OK");
+                if (r != PopupDialogResult.Primary) return;
+            }
+            OpenSettingsTab("Extensions");
+        }
 
         internal void RefreshExtensionToolbarItems()
         {

@@ -132,6 +132,8 @@ namespace Orion
             NavigateToUrl("about:blank");
         }
 
+        private void AiToolbarButton_Click(object sender, RoutedEventArgs e) => _ai?.Toggle();
+
         private void OnBookmarksChanged()
         {
             InitializeBookmarkBar();

@@ -267,6 +267,9 @@
                     <Button x:Name="HomeToolbarButton" Width="36" Height="36" Margin="4,0,0,0"
                         Click="HomeToolbarButton_Click" AutomationProperties.Name="Home"
                         ToolTipService.ToolTip="Home (Ctrl+Shift+H)">
+                        <Button.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="H" Modifiers="Control,Shift" />
+                        </Button.KeyboardAccelerators>
                         <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE80F;" />
                     </Button>
                 </StackPanel>
@@ -569,6 +572,24 @@
                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                 Visibility="Collapsed" />
                         </Grid>
+                    </Button>
+
+                    <!--  AI assistant Button  -->
+                    <Button
+                        x:Name="AiToolbarButton"
+                        Width="36"
+                        Height="36"
+                        Margin="0,0,4,0"
+                        Click="AiToolbarButton_Click"
+                        AutomationProperties.Name="Orion AI assistant"
+                        ToolTipService.ToolTip="Orion AI assistant (Ctrl+Shift+A)">
+                        <Button.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="A" Modifiers="Control,Shift" />
+                        </Button.KeyboardAccelerators>
+                        <FontIcon
+                            FontFamily="Segoe MDL2 Assets"
+                            FontSize="14"
+                            Glyph="&#xE99A;" />
                     </Button>
 
                     <!--  Extensions Button  -->

@@ -204,6 +204,20 @@ namespace Orion.Ai
             if (show) PlaceFab();
         }
 
+        /// <summary>Toolbar entry point: open or close the assistant; first run goes to its settings.</summary>
+        public async void Toggle()
+        {
+            if (IsPrivateWindow()) return;
+            if (_panel.Visibility == Visibility.Visible)
+            {
+                _panel.Visibility = Visibility.Collapsed;
+                UpdateFab();
+                return;
+            }
+            if (!_settings.Verified(_settings.Provider)) { await ShowSettingsAsync(); return; }
+            OpenPanel();
+        }
+
         private void OpenPanel()
         {
             if (IsPrivateWindow()) return;
