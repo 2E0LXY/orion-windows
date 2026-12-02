@@ -240,8 +240,8 @@ namespace Orion
             _window ??= new MainWindow(currentProfile);
             _window.Activate();
             splash?.CloseWhenReady();
-            if (StartupUrl != null)
-                OpenStartupUrl(_window, StartupUrl);
+            if (StartupUrl != null && _window is MainWindow startWin)
+                OpenStartupUrl(startWin, StartupUrl);
 
             // Reopen the other profiles that were open at the last Quit Orion
             // (recorded by the quit broadcast, consumed by Program.Main). Each
