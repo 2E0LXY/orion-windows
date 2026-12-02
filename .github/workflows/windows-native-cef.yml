@@ -218,10 +218,43 @@ jobs:
           Set-Content "$out\README-TEST.txt" "OrionX Windows test build $ver (run $env:GITHUB_RUN_NUMBER, commit $env:GITHUB_SHA). Blink (CEF) engine only; WebKit is not included. Unsigned: Windows SmartScreen will warn. Unzip and run Orion.exe."
           Compress-Archive -Path "$out\*" -DestinationPath "$out.zip" -CompressionLevel Optimal
           Get-Item "$out.zip" | Format-List Name,Length
+      - name: Build and test x64 MSI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet tool install --global wix --version 4.0.6
+          if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed' }
+          $msi = Join-Path $PWD 'OrionX-Windows-x64.msi'
+          & ./ci/build_msi.ps1 -PublishDir OrionX-Windows-x64-test -Output $msi
+          $installed = Join-Path $env:ProgramFiles 'OrionX\Orion.exe'
+          $p = Start-Process msiexec.exe -ArgumentList "/i $msi /qn /norestart /l*v install.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path $installed)) { throw "MSI install failed: $($p.ExitCode)" }
+          try {
+            $app = Start-Process $installed -ArgumentList '--engine=blink' -WorkingDirectory (Split-Path $installed) -PassThru
+            try {
+              Start-Sleep -Seconds 20
+              $app.Refresh()
+              if ($app.HasExited) { throw "Installed app exited: $($app.ExitCode)" }
+            } finally {
+              if (-not $app.HasExited) { & taskkill /PID $app.Id /T /F }
+            }
+          } finally {
+            $p = Start-Process msiexec.exe -ArgumentList "/x $msi /qn /norestart /l*v uninstall.log" -Wait -PassThru
+            if ($p.ExitCode -ne 0 -or (Test-Path $installed)) { throw "MSI uninstall failed: $($p.ExitCode)" }
+          }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: msi-diagnostics
+          path: |
+            install.log
+            uninstall.log
       - uses: actions/upload-artifact@v4
         with:
           name: OrionX-Windows-x64-test
-          path: OrionX-Windows-x64-test.zip
+          path: |
+            OrionX-Windows-x64-test.zip
+            OrionX-Windows-x64.msi
           retention-days: 14
       - name: Publish test release
         if: github.ref == 'refs/heads/claude/desktop-builds' && github.event_name != 'pull_request'
@@ -230,5 +263,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view windows-claude-test >/dev/null 2>&1 || gh release create windows-claude-test --prerelease --title "OrionX Windows test (Claude)" --notes "Unsigned test build." --target "$GITHUB_SHA"
-          gh release upload windows-claude-test OrionX-Windows-x64-test.zip --clobber
+          gh release upload windows-claude-test OrionX-Windows-x64-test.zip OrionX-Windows-x64.msi --clobber
           gh release edit windows-claude-test --notes "Unsigned x64 test build, Blink (CEF) engine only. Run ${GITHUB_RUN_NUMBER}, commit ${GITHUB_SHA}. Unzip and run Orion.exe; SmartScreen will warn because it is unsigned."
