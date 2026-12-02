@@ -339,7 +339,7 @@ public class MainActivity extends Activity {
   toggle(panel,"Bookmarks","sync_cat_bookmarks",false);
   toggle(panel,"History","sync_cat_history",false);
   toggle(panel,"Reading list","sync_cat_readinglist",false);
-  toggle(panel,"Cookies, so you stay signed in to websites (WebView tabs; anyone with your Google account and passphrase could use these sessions)","sync_cat_cookies",false);
+  toggle(panel,"Cookies, so you stay signed in to websites (WebView tabs). They arrive as session cookies; signing out on one device does not sign out the others. Anyone with your Google account and passphrase could use these sessions","sync_cat_cookies",false);
  });}
  void syncChooseCategories(){
   String[] keys={"tabs","settings","bookmarks","history","readinglist","form","cookies"};

@@ -334,6 +334,7 @@ final class OrionSync {
   }
   return m;
  }
+ static boolean looksLikeSession(String n) { String l = n.toLowerCase(Locale.ROOT); return l.startsWith("__host-") || l.startsWith("__secure-") || l.matches(".*(sess|sid|auth|token|login|jwt|remember|sso|identity|account|user).*"); }
  void applyCookies(Map<String, String> m) {
   android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
   Map<String, String> mine = cookiesLocal();
@@ -346,8 +347,11 @@ final class OrionSync {
     for (int i = 0; i < arr.length(); i++) {
      JSONObject c = arr.getJSONObject(i); String n = c.optString("n"), v = c.optString("v");
      if (!n.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]{1,256}") || v.length() > 4096 || v.contains(";") || v.contains("\n") || v.contains("\r")) continue;
-     long exp = c.optLong("e", 0); String age = exp > System.currentTimeMillis() ? "; Max-Age=" + Math.max(60, (exp - System.currentTimeMillis()) / 1000) : "; Max-Age=2592000";
-     cm.setCookie("https://" + h + "/", n + "=" + v + "; Path=/; Secure; SameSite=Lax" + age + (c.optBoolean("h") ? "; HttpOnly" : ""));
+     // Unknown lifetime -> session cookie (gone when WebView clears session cookies), never extended to a persistent one.
+     long exp = c.optLong("e", 0); String age = exp > System.currentTimeMillis() ? "; Max-Age=" + Math.max(60, (exp - System.currentTimeMillis()) / 1000) : "";
+     // Unknown HttpOnly -> assume HttpOnly for anything that looks like a session/auth token, so page scripts cannot read it.
+     boolean httpOnly = c.has("h") ? c.optBoolean("h") : looksLikeSession(n);
+     cm.setCookie("https://" + h + "/", n + "=" + v + "; Path=/; Secure; SameSite=Lax" + age + (httpOnly ? "; HttpOnly" : ""));
     }
    } catch (Exception ignored) {}
   }

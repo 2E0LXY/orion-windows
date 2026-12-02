@@ -47,5 +47,5 @@ Synced setting keys: see `OrionSync.SETTING_KEYS` and prefixes `ai_mode_`, `ai_m
 
 ### Cookies
 - Opt-in only. One record per https host the device has open, bookmarked or in history (max 200 hosts, 16 KB of name+value per host). No tombstones; evicted hosts are just no longer published.
-- Android can only read `name=value` for a URL (no attributes), so it publishes without `e`/`h` and restores every cookie host-only with `Path=/; Secure; SameSite=Lax; Max-Age=30 days`.
+- Android can only read `name=value` for a URL (no attributes), so it publishes without `e`/`h` and restores every cookie host-only with `Path=/; Secure; SameSite=Lax`, as a session cookie unless `e` is known, and HttpOnly unless `h` is false or the name does not look like a session/auth token.
 - Desktop (CEF) should publish `e` and `h` when known and honour them on restore; never restore onto a non-https host; skip names/values that are not valid cookie tokens or contain `;`, CR or LF.
