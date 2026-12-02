@@ -22,6 +22,7 @@ namespace Orion
             // hosts (running the first-launch registry migration if needed),
             // then either claim it or forward to the instance that owns it.
             long requestedProfile = 0;
+            App.StartupUrl = StartupLink.FromArgs(args);
             foreach (string a in args)
             {
                 if (a.StartsWith("--profile=", System.StringComparison.Ordinal)
@@ -65,7 +66,7 @@ namespace Orion
             if (profileId == 0)
                 profileId = requestedProfile;  // InitOrionCore will surface the error
             App.StartupProfileId = profileId;
-            if (!SingleInstance.TryAcquire(profileId))
+            if (!SingleInstance.TryAcquire(profileId, App.StartupUrl))
                 return;
 
             // [STAThread] can't be used — it inits COM as STA before Main,

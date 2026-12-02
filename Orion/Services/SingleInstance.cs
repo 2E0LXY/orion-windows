@@ -32,7 +32,7 @@ namespace Orion
         /// instance has been asked to open a window and the caller should
         /// exit immediately.
         /// </summary>
-        public static bool TryAcquire(long profileId)
+        public static bool TryAcquire(long profileId, string? url = null)
         {
             _ownerMutex = new Mutex(true, MutexName(profileId), out bool createdNew);
             if (createdNew)
@@ -48,7 +48,7 @@ namespace Orion
                     ".", PipeName(profileId), PipeDirection.Out);
                 client.Connect(2000);
                 using var writer = new StreamWriter(client);
-                writer.WriteLine("open");
+                writer.WriteLine(url == null ? "open" : OpenUrlPrefix + url);
                 writer.Flush();
             }
             catch (Exception ex)
@@ -181,7 +181,7 @@ namespace Orion
         /// </summary>
         public static void StartServer(long profileId, DispatcherQueue dispatcher, Action onOpen,
             Action onProfileDeleted, Action onProfilesChanged, Action onQuit,
-            Action<string>? onNotify = null)
+            Action<string>? onNotify = null, Action<string>? onOpenUrl = null)
         {
             var thread = new Thread(() =>
             {
@@ -206,6 +206,14 @@ namespace Orion
                         {
                             _ = dispatcher.TryEnqueue(() => handler());
                         }
+                        else if (request != null && onOpenUrl != null
+                                 && request.StartsWith(OpenUrlPrefix, StringComparison.Ordinal))
+                        {
+                            // Re-validate: anything on the pipe is treated as untrusted input.
+                            string? link = StartupLink.FromArgs([request[OpenUrlPrefix.Length..]]);
+                            if (link != null)
+                                _ = dispatcher.TryEnqueue(() => onOpenUrl(link));
+                        }
                         else if (request != null && onNotify != null
                                  && request.StartsWith(NotifyPrefix, StringComparison.Ordinal))
                         {
@@ -225,6 +233,8 @@ namespace Orion
             { IsBackground = true, Name = "OrionSingleInstance" };
             thread.Start();
         }
+
+        private const string OpenUrlPrefix = "open-url ";
 
         private const string NotifyPrefix = "notify ";
 

@@ -123,8 +123,12 @@ namespace Orion
         /// </summary>
         internal static readonly List<long> ReopenProfileIds = [];
 
+        /// <summary>URL or local .html passed on the command line (default-browser launch); null for a plain start.</summary>
+        internal static string? StartupUrl;
+
         protected override void OnLaunched(LaunchActivatedEventArgs args)
         {
+            SplashWindow? splash = SplashWindow.ShowIfEnabled();
             // One profile per process: the registry (common orion.db) is
             // readable before core init and is the authority on which
             // profiles exist, their engines, and the default.
@@ -235,6 +239,9 @@ namespace Orion
             // Always ensure at least one window exists
             _window ??= new MainWindow(currentProfile);
             _window.Activate();
+            splash?.CloseWhenReady();
+            if (StartupUrl != null)
+                OpenStartupUrl(_window, StartupUrl);
 
             // Reopen the other profiles that were open at the last Quit Orion
             // (recorded by the quit broadcast, consumed by Program.Main). Each
@@ -267,7 +274,13 @@ namespace Orion
                 () => OnProfileDeleted(currentProfile.Id),
                 OnProfilesChangedByOtherProcess,
                 MainWindow.ExitAll,
-                NotificationService.HandleForwardedActivation);
+                NotificationService.HandleForwardedActivation,
+                url =>
+                {
+                    MainWindow.FocusOrOpenForProfile(currentProfile);
+                    if (MainWindow.MostRecent is MainWindow w)
+                        OpenStartupUrl(w, url);
+                });
 
             // Remove leftover data dirs of deleted profiles (their rows mark
             // the ids as permanently burned; a dir survives deletion when its
@@ -284,6 +297,13 @@ namespace Orion
         /// UIs (settings page) subscribe to re-read GetProfiles.
         /// </summary>
         internal static event Action? ProfilesChangedRemotely;
+
+        private static void OpenStartupUrl(MainWindow window, string url)
+        {
+            // Defer one tick so the window's first tab exists before we add ours.
+            _ = window.DispatcherQueue.TryEnqueue(() =>
+                window.MainWindowContent.OpenLink(url, OrionBackend.OpenDisposition.NewForegroundTab));
+        }
 
         private static void OnProfilesChangedByOtherProcess()
         {

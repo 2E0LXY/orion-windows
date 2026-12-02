@@ -386,4 +386,11 @@
       </ResolvedFileToPublish>
     </ItemGroup>
   </Target>
+  <ItemGroup>
+    <!-- Startup splash (SplashWindow). None item per docs_ai/msbuild_custom_build_steps.md. -->
+    <None Include="..\icons\installer\splash.png" Link="Assets\splash.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
 </Project>

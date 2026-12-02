@@ -35,6 +35,9 @@ namespace Orion
         /// Use this for profile switching; use OpenForProfile when a new
         /// window is explicitly wanted (Ctrl+N).
         /// </summary>
+        /// <summary>Most recently opened window of this process, if any.</summary>
+        internal static MainWindow? MostRecent => _allWindows.Count > 0 ? _allWindows[^1] : null;
+
         internal static void FocusOrOpenForProfile(Profile profile)
         {
             if (profile.Id != OrionBackend.GetCurrentProfileId())
