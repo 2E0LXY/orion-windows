@@ -1,0 +1,10 @@
+{
+  "project_id": "orionx-516519",
+  "scope": "https://www.googleapis.com/auth/drive.appdata",
+  "android": { "package": "uk.community.orion", "sha1": "19:6B:78:1B:FB:4F:1E:CE:00:8F:35:F4:AE:8E:40:92:97:AD:5B:DF" },
+  "desktop": {
+    "client_id": "482164824267-iojd2223m076cnud7e7eln4cmhtrmdbq.apps.googleusercontent.com",
+    "client_secret_source": "GitHub Actions secret ORION_GOOGLE_DESKTOP_CLIENT_SECRET (injected at build time; never committed)",
+    "flow": "Installed app: system browser + loopback redirect http://127.0.0.1:<random port>, PKCE S256, then token endpoint https://oauth2.googleapis.com/token"
+  }
+}
