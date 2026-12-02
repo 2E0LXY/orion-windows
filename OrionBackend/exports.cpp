@@ -299,10 +299,13 @@ extern "C" __declspec(dllexport) const char* InitOrionCore(int64_t profile_id)
         q.name = profile->name;
         q.icon_name = profile->icon;
         int64_t created_id = 0;
+        std::string create_err;
         bool done = false;
         g_core_api->create_profile(q, [&](orion::CreateProfileReply reply) {
             if (!reply.err)
                 created_id = (int64_t)reply.id;
+            else
+                create_err = reply.err.message();
             done = true;
         });
         while (!done) orion::tls_run_loop()->pump();
@@ -310,7 +313,9 @@ extern "C" __declspec(dllexport) const char* InitOrionCore(int64_t profile_id)
         if (created_id != profile->id) {
             orion::log_error("InitOrionCore: provisioned id %lld != registry id %lld",
                 (long long)created_id, (long long)profile->id);
-            return ReturnString("Error: profile database provisioning id mismatch");
+            return ReturnString("Error: profile database provisioning id mismatch (created "
+                + std::to_string(created_id) + ", registry " + std::to_string(profile->id)
+                + (create_err.empty() ? std::string() : ", core: " + create_err) + ")");
         }
         // Keep core's in-DB notion of "default profile" pointing at the only
         // real profile in this file (the registry stays the authority).
@@ -2464,8 +2469,19 @@ extern "C" __declspec(dllexport) void SetupLogging()
     RedirectStdStreamsToDebugOutput();
 #endif
 
+    // ORIONX_LOG_FILE=<path> additionally appends core log lines to a file
+    // (CI smoke diagnostics; release builds otherwise log to the debugger only).
+    static FILE* log_file = nullptr;
+    char log_path[MAX_PATH] = {};
+    DWORD n = GetEnvironmentVariableA("ORIONX_LOG_FILE", log_path, MAX_PATH);
+    if (n > 0 && n < MAX_PATH && fopen_s(&log_file, log_path, "ab") != 0)
+        log_file = nullptr;
     orion::set_log_sink([](const char* line) {
         OutputDebugStringA(line);
+        if (log_file) {
+            std::fputs(line, log_file);
+            std::fflush(log_file);
+        }
     });
 }
 

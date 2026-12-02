@@ -195,6 +195,8 @@ jobs:
           $src = Get-ChildItem -Recurse -Directory Orion\bin | Where-Object { $_.Name -eq 'publish' -and (Test-Path (Join-Path $_.FullName 'Orion.exe')) } | Select-Object -First 1
           if (-not $src) { throw 'Publish folder missing' }
           $exe = Join-Path $src.FullName 'Orion.exe'
+          $env:ORIONX_LOG_FILE = Join-Path $env:LOCALAPPDATA 'OrionX\core.log'
+          New-Item -ItemType Directory -Force (Split-Path $env:ORIONX_LOG_FILE) | Out-Null
           $p = Start-Process -FilePath $exe -ArgumentList '--engine=blink' -WorkingDirectory $src.FullName -PassThru
           try {
             Start-Sleep -Seconds 20
