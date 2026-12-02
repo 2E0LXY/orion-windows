@@ -48,7 +48,7 @@ final class OrionSync {
  OrionSync(Activity a, SharedPreferences p, Ui ui) { activity = a; prefs = p; this.ui = ui; }
 
  boolean enabled() { return prefs.getBoolean("sync_on", false) && OrionAssistant.loadKey(prefs, "sync_data") != null; }
- boolean cat(String c) { return prefs.getBoolean("sync_cat_" + c, !"form".equals(c)); }
+ boolean cat(String c) { return prefs.getBoolean("sync_cat_" + c, false); }
  String deviceId() {
   String id = prefs.getString("sync_dev", null);
   if (id == null || !id.matches("[A-Za-z0-9_-]{4,64}")) { id = "a" + UUID.randomUUID().toString().replace("-", "").substring(0, 15); prefs.edit().putString("sync_dev", id).apply(); }

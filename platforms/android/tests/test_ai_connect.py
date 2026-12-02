@@ -63,7 +63,8 @@ class AssistantContracts(unittest.TestCase):
         self.assertIn("!geckoIncognito",body)
         self.assertIn("OrionAssistant.hasKey(prefs,p)",body)
         self.assertIn("gestureZone=touchWithin(aiFab,",MAIN)
-        self.assertIn("FLAG_NOT_TOUCH_MODAL",MAIN)
+        self.assertIn("content.addView(page,new FrameLayout.LayoutParams(-1,-1))",MAIN)
+        self.assertIn("aiOpenLink(u)",MAIN)
         self.assertIn("listModels(p,key)",MAIN[MAIN.index("void aiVerifyKey"):])
 
     def test_gemini_provider_uses_header_key_and_fixed_host(self):
