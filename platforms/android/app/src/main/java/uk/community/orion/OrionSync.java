@@ -178,6 +178,11 @@ final class OrionSync {
    try { merged.put(r.id, new SyncEngine.Rec(r.id, r.lamport, false, r.device, new String(SyncCrypto.open(key, category + "|" + r.id, r.payload), StandardCharsets.UTF_8))); }
    catch (Exception bad) { /* wrong key or tampered: ignore */ }
   }
+  if (!f.isFile()) {
+   // First sync of this category on this device: whatever is already in Drive wins over local defaults;
+   // only items that exist solely on this device are uploaded.
+   for (Map.Entry<String, String> e : local.entrySet()) if (merged.containsKey(e.getKey())) known.put(e.getKey(), e.getValue());
+  }
   SyncData.Result res = SyncData.merge(deviceId(), own, local, known, merged);
   if (res.ownChanged || !f.isFile()) {
    List<SyncEngine.Rec> sealed = new ArrayList<>();
