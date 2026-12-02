@@ -38,11 +38,25 @@ namespace Orion
         /// </summary>
         public App()
         {
+            UnhandledException += (_, e) => WriteCrashLog(e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteCrashLog(e.ExceptionObject as Exception);
             InitializeComponent();
 
             // Initialize DLL search paths before any P/Invoke calls
             OrionBackend.Initialize();
             OrionBackend.SetupLogging();
+        }
+
+        internal static void WriteCrashLog(Exception? ex)
+        {
+            try
+            {
+                string dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OrionX");
+                System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(dir, "crash.log"),
+                    $"{DateTime.UtcNow:O} {ex}{Environment.NewLine}{Environment.NewLine}");
+            }
+            catch { }
         }
 
         private const string DefaultBrowserEngine = "webkit";

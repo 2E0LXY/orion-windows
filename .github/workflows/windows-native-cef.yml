@@ -199,7 +199,19 @@ jobs:
           try {
             Start-Sleep -Seconds 20
             $p.Refresh()
-            if ($p.HasExited) { throw "Orion exited early: $($p.ExitCode)" }
+            if ($p.HasExited) {
+              Write-Host "::group::Application event log"
+              Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue |
+                Where-Object { $_.ProviderName -match 'Application Error|\.NET Runtime|Windows Error Reporting|Microsoft-Windows-AppModel' } |
+                ForEach-Object { "[$($_.ProviderName)] $($_.Message)" } | Write-Host
+              Write-Host "::endgroup::"
+              Write-Host "::group::Orion logs"
+              foreach ($d in @("$env:LOCALAPPDATA\Orion", "$env:LOCALAPPDATA\OrionX", "$env:APPDATA\Orion", $src.FullName)) {
+                if (Test-Path $d) { Get-ChildItem $d -Recurse -Include *.log,*.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 5 | ForEach-Object { Write-Host "--- $($_.FullName)"; Get-Content $_.FullName -Tail 60 } }
+              }
+              Write-Host "::endgroup::"
+              throw "Orion exited early: $($p.ExitCode)"
+            }
             Write-Host 'Process survived 20 seconds; navigation and UI readiness not verified.'
           } finally {
             if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
