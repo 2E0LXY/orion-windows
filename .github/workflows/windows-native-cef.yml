@@ -131,6 +131,24 @@ jobs:
           if errorlevel 1 exit /b 1
           msbuild Orion\Orion.csproj /t:Publish /p:Configuration=Release /p:Platform=x64 /p:SelfContained=true /p:RuntimeIdentifier=win-x64 /p:BuildProjectReferences=false /p:SolutionDir=%CD%\ /v:m
           if errorlevel 1 exit /b 1
+      - name: Bundle Microsoft x64 C++ redistributable runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $src = Get-ChildItem -Recurse -Directory Orion\bin | Where-Object { $_.Name -eq 'publish' -and (Test-Path (Join-Path $_.FullName 'Orion.exe')) } | Select-Object -First 1
+          if (-not $src) { throw 'Publish directory missing' }
+          if (-not $env:VCToolsRedistDir) { throw 'MSVC redistributable directory unavailable' }
+          $crt = Join-Path $env:VCToolsRedistDir 'x64\Microsoft.VC143.CRT'
+          if (-not (Test-Path $crt)) {
+            $crt = Get-ChildItem (Join-Path $env:VCToolsRedistDir 'x64') -Directory -Filter 'Microsoft.VC*.CRT' | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $crt -or -not (Test-Path $crt)) { throw 'Microsoft x64 CRT redistributables missing' }
+          foreach ($dll in @('msvcp140.dll','msvcp140_atomic_wait.dll','vcruntime140.dll','vcruntime140_1.dll')) {
+            if (-not (Test-Path (Join-Path $crt $dll))) { throw "Required redistributable missing: $dll" }
+          }
+          Copy-Item (Join-Path $crt '*.dll') -Destination $src.FullName
+          Copy-Item (Join-Path $crt '*.dll') -Destination (Join-Path $src.FullName 'engines\blink')
+          Write-Host "Bundled app-local x64 runtime from $crt"
       - name: Validate native dependency closure
         shell: pwsh
         run: |
