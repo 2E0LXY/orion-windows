@@ -31,7 +31,7 @@ final class OrionSync {
  }
  static final int AUTH_REQUEST = 7730;
  static final String SCOPE = "https://www.googleapis.com/auth/drive.appdata";
- static final String[] CATS = {"tabs", "settings", "bookmarks", "history", "readinglist", "cookies", "ai", "downloads"};
+ static final String[] CATS = {"tabs", "settings", "bookmarks", "history", "readinglist", "cookies", "ai", "downloads", "bookmarktree"};
  static final Set<String> SETTING_KEYS = new HashSet<>(Arrays.asList(
   "adblock","addr_top","amp_redirect","autofill_offer","bg_play","boot_logo","clear_on_exit","darkpages","desktop","https_upgrade",
   "images","javascript","lock_private","private_screenshots","safe_browsing","strip_tracking","tab_swipe","update_check","widevine",
@@ -171,7 +171,12 @@ final class OrionSync {
     byte[] key = android.util.Base64.decode(OrionAssistant.loadKey(prefs, "sync_data"), android.util.Base64.NO_WRAP);
     SyncEngine engine = new SyncEngine(store(), deviceId());
     if (cat("settings")) settingsChanged = syncMap(gen, engine, key, "settings", settingsLocal(), this::applySettings, true, Integer.MAX_VALUE);
-    if (cat("bookmarks")) listsChanged |= syncMap(gen, engine, key, "bookmarks", setLocal("bookmarks"), m -> applySet("bookmarks", m), true, Integer.MAX_VALUE);
+    if (cat("bookmarks")) {
+     // Two streams: "bookmarktree" carries folders, titles and order; the legacy flat "bookmarks" list stays for older clients.
+     BookmarkStore bs = new BookmarkStore(activity.getFilesDir(), prefs);
+     listsChanged |= syncMap(gen, engine, key, BookmarkTreeSync.CATEGORY, BookmarkTreeSync.treeLocal(bs.load()), m -> bs.replace(BookmarkTreeSync.fromMerged(m)), true, Integer.MAX_VALUE);
+     listsChanged |= syncMap(gen, engine, key, "bookmarks", BookmarkTreeSync.flatLocal(bs.load()), m -> bs.edit(t -> BookmarkTreeSync.reconcileFlat(t, m.values(), System.currentTimeMillis())), true, Integer.MAX_VALUE);
+    }
     if (cat("readinglist")) listsChanged |= syncMap(gen, engine, key, "readinglist", setLocal("reading_list"), m -> applySet("reading_list", m), true, Integer.MAX_VALUE);
     if (cat("history")) listsChanged |= syncMap(gen, engine, key, "history", historyLocal(), this::applyHistory, false, 300);
     if (cat("cookies")) syncMap(gen, engine, key, "cookies", cookiesLocal(), this::applyCookies, false, 200);
