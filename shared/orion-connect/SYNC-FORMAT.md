@@ -49,3 +49,14 @@ Synced setting keys: see `OrionSync.SETTING_KEYS` and prefixes `ai_mode_`, `ai_m
 - Opt-in only. One record per https host the device has open, bookmarked or in history (max 200 hosts, 16 KB of name+value per host). No tombstones; evicted hosts are just no longer published.
 - Android can only read `name=value` for a URL (no attributes), so it publishes without `e`/`h` and restores every cookie host-only with `Path=/; Secure; SameSite=Lax`, as a session cookie unless `e` is known, and HttpOnly unless `h` is false or the name does not look like a session/auth token.
 - Desktop (CEF) should publish `e` and `h` when known and honour them on restore; never restore onto a non-https host; skip names/values that are not valid cookie tokens or contain `;`, CR or LF.
+
+### AI conversation (`ai`)
+- One record per device, id `conversation`, payload `{"device","name","time","text"}`; `text` is the last ≤20 000 characters of the transcript (`You: …` / `Assistant: …` blocks). Never includes API keys or provider credentials.
+- A device offers "Continue AI conversation from <name>?" when another device's `time` is newer than its own last conversation upload and the last one it offered. Continuing loads the text as context for the next request.
+
+### Downloads (`downloads`)
+- Record id = first 24 hex of SHA-256(url); payload `{"url","name","time","size"}`. Max 100, no tombstones.
+- Only https URLs whose path/query contain none of: `x-amz-`, `signature`, `sig=`, `token`, `expires=`, `key=`, `auth`, `session`, `sas=`, `se=`, `sp=`, `credential`, `policy=`, `hmac`, `jwt`. Receivers re-check and show them as "From your other device" with a Download button; nothing downloads automatically.
+
+### Hand-off preview
+- "Continue from <device>?" lists every tab (active one marked) with tick boxes, all ticked; "Open selected" or "Dismiss".

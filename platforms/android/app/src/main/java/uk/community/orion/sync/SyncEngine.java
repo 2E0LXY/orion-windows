@@ -10,7 +10,7 @@ import org.json.JSONObject;
  */
 public final class SyncEngine {
  public static final int MAX_FILE=2*1024*1024;
- public static final Set<String> CATEGORIES=new HashSet<>(Arrays.asList("bookmarks","settings","readinglist","tabs","history","cookies","passwords"));
+ public static final Set<String> CATEGORIES=new HashSet<>(Arrays.asList("bookmarks","settings","readinglist","tabs","history","cookies","passwords","ai","downloads"));
  public static final class Rec {
   public final String id,device,payload;public final long lamport;public final boolean deleted;
   public Rec(String id,long lamport,boolean deleted,String device,String payload){this.id=id;this.lamport=lamport;this.deleted=deleted;this.device=device;this.payload=payload;}

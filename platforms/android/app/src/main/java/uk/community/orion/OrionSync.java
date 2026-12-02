@@ -26,10 +26,12 @@ final class OrionSync {
   void captureTabs(java.util.function.Consumer<JSONObject> done); // UI thread; done may run later
   void syncFinished(String status, boolean settingsChanged, boolean listsChanged);
   void offerHandoff(JSONObject session);
+  String aiTranscript();
+  void remoteConversation(JSONObject conv);
  }
  static final int AUTH_REQUEST = 7730;
  static final String SCOPE = "https://www.googleapis.com/auth/drive.appdata";
- static final String[] CATS = {"tabs", "settings", "bookmarks", "history", "readinglist", "cookies"};
+ static final String[] CATS = {"tabs", "settings", "bookmarks", "history", "readinglist", "cookies", "ai", "downloads"};
  static final Set<String> SETTING_KEYS = new HashSet<>(Arrays.asList(
   "adblock","addr_top","amp_redirect","autofill_offer","bg_play","boot_logo","clear_on_exit","darkpages","desktop","https_upgrade",
   "images","javascript","lock_private","private_screenshots","safe_browsing","strip_tracking","tab_swipe","update_check","widevine",
@@ -173,6 +175,8 @@ final class OrionSync {
     if (cat("readinglist")) listsChanged |= syncMap(gen, engine, key, "readinglist", setLocal("reading_list"), m -> applySet("reading_list", m), true, Integer.MAX_VALUE);
     if (cat("history")) listsChanged |= syncMap(gen, engine, key, "history", historyLocal(), this::applyHistory, false, 300);
     if (cat("cookies")) syncMap(gen, engine, key, "cookies", cookiesLocal(), this::applyCookies, false, 200);
+    if (cat("downloads")) listsChanged |= syncMap(gen, engine, key, "downloads", downloadsLocal(), this::applyDownloads, false, 100);
+    if (cat("ai")) syncAi(gen, engine, key);
     if (cat("tabs")) syncTabs(gen, engine, key, session);
     lastSync = System.currentTimeMillis();
     result = "Synced " + android.text.format.DateFormat.getTimeFormat(activity).format(new Date(lastSync));
@@ -356,6 +360,67 @@ final class OrionSync {
    } catch (Exception ignored) {}
   }
   cm.flush();
+ }
+
+ // ---- AI conversation: one record per device with the transcript; offered on the other device. ----
+ volatile String aiFromUi = null;
+ private void syncAi(int gen, SyncEngine engine, byte[] key) throws Exception {
+  String text = aiFromUi;
+  if (text != null && !text.trim().isEmpty() && !text.equals(prefs.getString("sync_ai_last", ""))) {
+   JSONObject o = new JSONObject(); o.put("device", deviceId()); o.put("name", deviceName()); o.put("time", System.currentTimeMillis());
+   o.put("text", text.length() > 20000 ? text.substring(text.length() - 20000) : text);
+   long lam = prefs.getLong("sync_ai_l", 0) + 1;
+   alive(gen, generation);
+   engine.push("ai", Collections.singletonList(new SyncEngine.Rec("conversation", lam, false, deviceId(), SyncCrypto.seal(key, "ai|conversation", o.toString().getBytes(StandardCharsets.UTF_8)))));
+   prefs.edit().putLong("sync_ai_l", lam).putString("sync_ai_last", text).putLong("sync_ai_local", System.currentTimeMillis()).apply();
+  }
+  JSONObject newest = null; DriveStore s = store();
+  for (DriveStore.FileInfo f : s.list()) {
+   if (!f.name.startsWith("orion-ai-") || f.name.equals("orion-ai-" + deviceId() + ".json")) continue;
+   byte[] raw = s.read(f.id);
+   try {
+    JSONObject root = new JSONObject(new String(raw, StandardCharsets.UTF_8)); String dev = root.getString("device");
+    if (!f.name.equals("orion-ai-" + dev + ".json")) continue;
+    JSONObject r = root.getJSONObject("records").optJSONObject("conversation"); if (r == null || r.optBoolean("d")) continue;
+    JSONObject c = new JSONObject(new String(SyncCrypto.open(key, "ai|conversation", r.getString("p")), StandardCharsets.UTF_8));
+    if (!dev.equals(c.optString("device"))) continue;
+    if (newest == null || c.optLong("time") > newest.optLong("time")) newest = c;
+   } catch (Exception ignored) {}
+  }
+  alive(gen, generation);
+  if (newest != null && newest.optLong("time") > prefs.getLong("sync_ai_local", 0) && newest.optLong("time") > prefs.getLong("sync_ai_seen", 0)) {
+   final JSONObject c = newest; main.post(() -> { if (generation.get() == gen) ui.remoteConversation(c); });
+  }
+ }
+
+ // ---- Downloads: history of completed downloads with links that are safe to re-fetch. ----
+ static boolean eligibleDownloadUrl(String url) {
+  try {
+   android.net.Uri u = android.net.Uri.parse(url);
+   if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost() == null) return false;
+   String q = u.getEncodedQuery() == null ? "" : u.getEncodedQuery().toLowerCase(Locale.ROOT);
+   String all = (u.getEncodedPath() + "?" + q).toLowerCase(Locale.ROOT);
+   return !all.matches(".*(x-amz-|signature|sig=|token|expires=|key=|auth|session|sas=|se=|sp=|credential|policy=|hmac|jwt).*");
+  } catch (Exception e) { return false; }
+ }
+ Map<String, String> downloadsLocal() {
+  Map<String, String> m = new HashMap<>();
+  try { JSONArray a = new JSONArray(prefs.getString("download_history", "[]"));
+   for (int i = 0; i < a.length(); i++) { JSONObject d = a.getJSONObject(i); if (d.optBoolean("remote")) continue; String url = d.optString("url"); if (!eligibleDownloadUrl(url)) continue;
+    JSONObject o = new JSONObject().put("url", url).put("name", d.optString("name")).put("time", d.optLong("time")).put("size", d.optLong("size"));
+    m.put(hash(url), o.toString()); }
+  } catch (Exception ignored) {}
+  return m;
+ }
+ void applyDownloads(Map<String, String> m) {
+  JSONArray out = new JSONArray(); Set<String> seen = new HashSet<>();
+  try { JSONArray a = new JSONArray(prefs.getString("download_history", "[]")); for (int i = 0; i < a.length(); i++) { JSONObject d = a.getJSONObject(i); out.put(d); seen.add(hash(d.optString("url"))); } } catch (Exception ignored) {}
+  for (Map.Entry<String, String> e : m.entrySet()) {
+   if (seen.contains(e.getKey())) continue;
+   try { JSONObject d = new JSONObject(e.getValue()); if (!eligibleDownloadUrl(d.optString("url"))) continue; d.put("remote", true); out.put(d); } catch (Exception ignored) {}
+  }
+  while (out.length() > 100) out.remove(0);
+  prefs.edit().putString("download_history", out.toString()).apply();
  }
 
 }

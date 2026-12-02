@@ -267,6 +267,7 @@ public class MainActivity extends Activity {
      org.json.JSONObject t=new org.json.JSONObject();t.put("url",u);t.put("title",w.getTitle()==null?u:w.getTitle());t.put("y",Math.round(w.getScrollY()/dens));if(!geckoActive&&i==selected)t.put("active",true);list.put(t);}
     if(geckoActive&&!geckoIncognito&&allowed(geckoAddress)){org.json.JSONObject t=new org.json.JSONObject();t.put("url",geckoAddress);t.put("title",geckoAddress);t.put("active",true);list.put(t);}
     session.put("tabs",list);
+    if(assistant!=null&&!geckoIncognito)sync.aiFromUi=assistant.transcript();
     {java.util.ArrayList<String> urls=new java.util.ArrayList<>();for(WebView w:tabs){String u=w.getUrl();if(u!=null)urls.add(u);}sync.openTabUrls=urls;}
     getPreferences(0).edit().putLong("sync_local_active",System.currentTimeMillis()).apply();
     WebView cur=!geckoActive&&selected>=0&&selected<tabs.size()?current():null;
@@ -284,17 +285,32 @@ public class MainActivity extends Activity {
    if(settingsChanged){applyAll();updateToolbar();applyAddressBarPosition();Toast.makeText(MainActivity.this,"Settings synced from your other devices",Toast.LENGTH_SHORT).show();}
    if(syncStatusView!=null)syncStatusView.setText(status);
   }
+  @Override public String aiTranscript(){return assistant==null?null:assistant.transcript();}
+  @Override public void remoteConversation(org.json.JSONObject c){
+   if(isFinishing()||isDestroyed())return;
+   String text=c.optString("text");if(text.trim().isEmpty())return;
+   String preview=text.length()>300?"…"+text.substring(text.length()-300):text;
+   new AlertDialog.Builder(MainActivity.this).setTitle("Continue AI conversation from "+c.optString("name","another device")+"?").setMessage(preview)
+    .setNegativeButton("Not now",(d,w)->getPreferences(0).edit().putLong("sync_ai_seen",c.optLong("time")).apply())
+    .setPositiveButton("Continue",(d,w)->{getPreferences(0).edit().putLong("sync_ai_seen",c.optLong("time")).apply();if(assistant==null)assistant=newAssistant();if(assistant.running())return;assistant.setTranscript(text);aiChatPanel();}).show();
+  }
   @Override public void offerHandoff(org.json.JSONObject session){
    if(isFinishing()||isDestroyed())return;
    org.json.JSONArray t=session.optJSONArray("tabs");if(t==null||t.length()==0)return;
    org.json.JSONObject first=t.optJSONObject(0);for(int i=0;i<t.length();i++)if(t.optJSONObject(i).optBoolean("active"))first=t.optJSONObject(i);
-   String more=t.length()>1?"\n\n+"+(t.length()-1)+" more tab"+(t.length()>2?"s":""):"";
+   String[] titles=new String[t.length()];boolean[] pick=new boolean[t.length()];
+   for(int i=0;i<t.length();i++){org.json.JSONObject x=t.optJSONObject(i);String host=Uri.parse(x.optString("url")).getHost();titles[i]=(x.optBoolean("active")?"● ":"")+x.optString("title",x.optString("url"))+(host==null?"":"\n"+host);pick[i]=true;}
    new AlertDialog.Builder(MainActivity.this).setTitle("Continue from "+session.optString("name","another device")+"?")
-    .setMessage(first.optString("title")+"\n"+first.optString("url")+more)
-    .setNegativeButton("Not now",null).setNeutralButton("Only this page",(d,w)->openSyncedTabs(session,true)).setPositiveButton("Open all",(d,w)->openSyncedTabs(session,false)).show();
+    .setMultiChoiceItems(titles,pick,(d,i,c)->pick[i]=c)
+    .setNegativeButton("Dismiss",null).setPositiveButton("Open selected",(d,w)->openSyncedTabs(session,pick)).show();
   }
  };}
  static int indexOfUrl(org.json.JSONArray list,String url){for(int i=list.length()-1;i>=0;i--)if(url.equals(list.optJSONObject(i).optString("url")))return i;return -1;}
+ void openSyncedTabs(org.json.JSONObject session,boolean[] pick){
+  org.json.JSONArray t=session.optJSONArray("tabs");if(t==null)return;org.json.JSONArray sel=new org.json.JSONArray();
+  for(int i=0;i<t.length()&&i<pick.length;i++)if(pick[i])sel.put(t.optJSONObject(i));
+  try{org.json.JSONObject s2=new org.json.JSONObject(session.toString());s2.put("tabs",sel);openSyncedTabs(s2,false);}catch(Exception ignored){}
+ }
  void openSyncedTabs(org.json.JSONObject session,boolean activeOnly){
   org.json.JSONArray t=session.optJSONArray("tabs");if(t==null)return;
   if(geckoActive)closeGecko();
@@ -339,11 +355,13 @@ public class MainActivity extends Activity {
   toggle(panel,"Bookmarks","sync_cat_bookmarks",false);
   toggle(panel,"History","sync_cat_history",false);
   toggle(panel,"Reading list","sync_cat_readinglist",false);
+  toggle(panel,"AI conversation (continue on another device; API keys are never synced)","sync_cat_ai",false);
+  toggle(panel,"Download history and re-downloadable links (signed or token links are skipped)","sync_cat_downloads",false);
   toggle(panel,"Cookies, so you stay signed in to websites (WebView tabs). They arrive as session cookies; signing out on one device does not sign out the others. Anyone with your Google account and passphrase could use these sessions","sync_cat_cookies",false);
  });}
  void syncChooseCategories(){
-  String[] keys={"tabs","settings","bookmarks","history","readinglist","form","cookies"};
-  String[] labels={"Open tabs and scroll position (hand-off)","Settings","Bookmarks","History","Reading list","Text typed into forms (current page only)","Cookies (stay signed in to websites)"};
+  String[] keys={"tabs","settings","bookmarks","history","readinglist","form","cookies","ai","downloads"};
+  String[] labels={"Open tabs and scroll position (hand-off)","Settings","Bookmarks","History","Reading list","Text typed into forms (current page only)","Cookies (stay signed in to websites)","AI conversation","Download history"};
   boolean[] on=new boolean[keys.length];SharedPreferences p=getPreferences(0);
   for(int i=0;i<keys.length;i++)on[i]=p.getBoolean("sync_cat_"+keys[i],false);
   new AlertDialog.Builder(this).setTitle("What should sync?").setMultiChoiceItems(labels,on,(d,i,c)->on[i]=c).setCancelable(false)
@@ -1498,7 +1516,7 @@ public class MainActivity extends Activity {
   }
  }
  void askNotifications(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED&&!getPreferences(0).getBoolean("asked_notif",false)){getPreferences(0).edit().putBoolean("asked_notif",true).apply();requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},44);}}
- void downloadPage(String url,String disposition,String mime){askNotifications();if(!allowed(url)){Toast.makeText(this,"Unsupported download address",Toast.LENGTH_SHORT).show();return;}String name=URLUtil.guessFileName(url,disposition,mime).replaceAll("[^a-zA-Z0-9._ -]","_");if(name.isEmpty()||name.equals(".")||name.equals(".."))name="download";final String filename=name;new AlertDialog.Builder(this).setTitle("Download file?").setMessage(filename+"\n"+Uri.parse(url).getHost()).setNegativeButton("Cancel",null).setPositiveButton("Parallel (4)",(d,i)->ParallelDownload.start(this,url,filename,()->standardDownload(url,filename))).setNeutralButton("Standard",(d,i)->standardDownload(url,filename)).show();}
+ void downloadPage(String url,String disposition,String mime){askNotifications();if(!allowed(url)){Toast.makeText(this,"Unsupported download address",Toast.LENGTH_SHORT).show();return;}String name=URLUtil.guessFileName(url,disposition,mime).replaceAll("[^a-zA-Z0-9._ -]","_");if(name.isEmpty()||name.equals(".")||name.equals(".."))name="download";final String filename=name;recordDownload(url,filename);new AlertDialog.Builder(this).setTitle("Download file?").setMessage(filename+"\n"+Uri.parse(url).getHost()).setNegativeButton("Cancel",null).setPositiveButton("Parallel (4)",(d,i)->ParallelDownload.start(this,url,filename,()->standardDownload(url,filename))).setNeutralButton("Standard",(d,i)->standardDownload(url,filename)).show();}
  void standardDownload(String url,String filename){try{android.app.DownloadManager.Request req=new android.app.DownloadManager.Request(Uri.parse(url));req.setTitle(filename);req.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,filename);long downloadId=((android.app.DownloadManager)getSystemService(DOWNLOAD_SERVICE)).enqueue(req);rememberDownload(downloadId);ParallelDownload.State old=ParallelDownload.snapshot();if(old!=null&&old.finished&&!old.success&&url.equals(old.url))old.status="Parallel failed · standard download queued";Toast.makeText(this,"Download queued · swipe up from the bottom toolbar for status",Toast.LENGTH_LONG).show();}catch(Exception e){ParallelDownload.State old=ParallelDownload.snapshot();if(old!=null&&url.equals(old.url)&&old.finished&&!old.success)old.status="Standard download could not be queued · tap Retry";Toast.makeText(this,"Unable to queue download",Toast.LENGTH_SHORT).show();}}
 
  // Standard download IDs survive app restarts; the system owns their transfer state.
@@ -1595,6 +1613,20 @@ public class MainActivity extends Activity {
   Toast.makeText(this,"Finished downloads cleared from the list. Files are kept.",Toast.LENGTH_SHORT).show();
   updateDownloadRows(list);
  }
+ void recordDownload(String url,String name){
+  try{org.json.JSONArray a=new org.json.JSONArray(getPreferences(0).getString("download_history","[]"));org.json.JSONArray out=new org.json.JSONArray();
+   for(int i=0;i<a.length();i++){org.json.JSONObject d=a.getJSONObject(i);if(!url.equals(d.optString("url")))out.put(d);}
+   out.put(new org.json.JSONObject().put("url",url).put("name",name).put("time",System.currentTimeMillis()));
+   while(out.length()>100)out.remove(0);
+   getPreferences(0).edit().putString("download_history",out.toString()).apply();
+  }catch(Exception ignored){}
+ }
+ void remoteDownloadRows(LinearLayout list){
+  try{org.json.JSONArray a=new org.json.JSONArray(getPreferences(0).getString("download_history","[]"));int shown=0;
+   for(int i=a.length()-1;i>=0&&shown<10;i--){org.json.JSONObject d=a.getJSONObject(i);if(!d.optBoolean("remote"))continue;final String u=d.optString("url"),n=d.optString("name","download");if(!OrionSync.eligibleDownloadUrl(u))continue;shown++;
+    downloadRow(list,n,"From your other device · "+Uri.parse(u).getHost(),0,null,()->downloadPage(u,null,null),()->{try{org.json.JSONArray b=new org.json.JSONArray(getPreferences(0).getString("download_history","[]"));org.json.JSONArray o=new org.json.JSONArray();for(int k=0;k<b.length();k++){if(!u.equals(b.getJSONObject(k).optString("url")))o.put(b.getJSONObject(k));}getPreferences(0).edit().putString("download_history",o.toString()).apply();}catch(Exception ignored){}updateDownloadRows(list);});}
+  }catch(Exception ignored){}
+ }
  void updateDownloadRows(LinearLayout list){
   list.removeAllViews();boolean any=false;
   ParallelDownload.State transfer=ParallelDownload.snapshot();
@@ -1618,6 +1650,7 @@ public class MainActivity extends Activity {
     }
    }
   }
+  remoteDownloadRows(list);
   for(String line:getPreferences(0).getString("parallel_done","").split("\n")){
    int tab=line.indexOf('\t');if(tab<=0)continue;any=true;
    final String us=line.substring(0,tab),nm=line.substring(tab+1);final Uri u=Uri.parse(us);
