@@ -5,7 +5,7 @@ Shared by Android, Windows and Linux. Reference implementation: `platforms/andro
 ## Storage
 - Google Drive **appDataFolder** only (scope `https://www.googleapis.com/auth/drive.appdata`). Files are invisible in the user's Drive UI.
 - Each device writes only its own files: `orion-<category>-<deviceId>.json`. Readers merge all devices' files. `deviceId` matches `[A-Za-z0-9_-]{4,64}`.
-- Categories: `tabs`, `settings`, `bookmarks`, `history`, `readinglist`. Never synced: Incognito, cookies, saved passwords, AI API keys.
+- Categories: `tabs`, `settings`, `bookmarks`, `history`, `readinglist`, `cookies` (each opt-in, default off). Never synced: Incognito/private sessions, saved passwords, AI API keys.
 
 ## Account key — `orion-key.json`
 ```json
@@ -32,6 +32,7 @@ Shared by Android, Windows and Linux. Reference implementation: `platforms/andro
 | bookmarks, readinglist, history | first 24 hex chars of SHA-256(url) | the URL |
 | settings | preference key | `b:true` / `i:3` / `s:text` |
 | tabs | `session` | JSON below |
+| cookies | first 24 hex of SHA-256(host) | `{"host":"example.com","c":[{"n":"sid","v":"…","e":<expiry ms, optional>,"h":<httpOnly, optional>}]}` |
 
 Synced setting keys: see `OrionSync.SETTING_KEYS` and prefixes `ai_mode_`, `ai_model_`, `menu_item_`. Desktop maps its own equivalents and ignores keys it does not know.
 
@@ -43,3 +44,8 @@ Synced setting keys: see `OrionSync.SETTING_KEYS` and prefixes `ai_mode_`, `ai_m
 - `x`/`y` are CSS pixels. `form` keys: `#id`, `TAG|name|index` or `@index` over `document.querySelectorAll('input,textarea,select')`; checkbox/radio values `1`/`0`.
 - Form capture skips password, hidden, file and button inputs, `autocomplete` `cc-*`/`one-time-code`/`*-password`, and names that look like card, CVV, IBAN, sort code, account number, PIN or OTP.
 - Hand-off: when a device resumes and another device's session `time` is newer than both its own last activity and the last session it offered, and less than 24 h old, it offers “Continue from <name>?”.
+
+### Cookies
+- Opt-in only. One record per https host the device has open, bookmarked or in history (max 200 hosts, 16 KB of name+value per host). No tombstones; evicted hosts are just no longer published.
+- Android can only read `name=value` for a URL (no attributes), so it publishes without `e`/`h` and restores every cookie host-only with `Path=/; Secure; SameSite=Lax; Max-Age=30 days`.
+- Desktop (CEF) should publish `e` and `h` when known and honour them on restore; never restore onto a non-https host; skip names/values that are not valid cookie tokens or contain `;`, CR or LF.

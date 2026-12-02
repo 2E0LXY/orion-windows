@@ -267,6 +267,7 @@ public class MainActivity extends Activity {
      org.json.JSONObject t=new org.json.JSONObject();t.put("url",u);t.put("title",w.getTitle()==null?u:w.getTitle());t.put("y",Math.round(w.getScrollY()/dens));if(!geckoActive&&i==selected)t.put("active",true);list.put(t);}
     if(geckoActive&&!geckoIncognito&&allowed(geckoAddress)){org.json.JSONObject t=new org.json.JSONObject();t.put("url",geckoAddress);t.put("title",geckoAddress);t.put("active",true);list.put(t);}
     session.put("tabs",list);
+    {java.util.ArrayList<String> urls=new java.util.ArrayList<>();for(WebView w:tabs){String u=w.getUrl();if(u!=null)urls.add(u);}sync.openTabUrls=urls;}
     getPreferences(0).edit().putLong("sync_local_active",System.currentTimeMillis()).apply();
     WebView cur=!geckoActive&&selected>=0&&selected<tabs.size()?current():null;
     if(cur!=null&&sync.cat("form")&&cur.getUrl()!=null&&allowed(cur.getUrl())){
@@ -315,9 +316,11 @@ public class MainActivity extends Activity {
   try{org.json.JSONObject d=new org.json.JSONObject();d.put("x",tab.optInt("x"));d.put("y",tab.optInt("y"));if(tab.optJSONObject("form")!=null)d.put("f",tab.getJSONObject("form"));
    v.evaluateJavascript(SYNC_RESTORE_JS+"("+d+")",null);}catch(Exception ignored){}
  }
- void syncSettings(){subPage("Sync & hand-off",panel->{
+ Dialog syncPage;
+ void syncSettings(){if(syncPage!=null&&syncPage.isShowing())syncPage.dismiss();syncPageBody();syncPage=lastSubPage;}
+ void syncPageBody(){subPage("Sync & hand-off",panel->{
   SharedPreferences p=getPreferences(0);
-  TextView how=new TextView(this);how.setText("Carry on where you left off on your other devices. Everything is encrypted with your sync passphrase before it leaves this device, and kept in a hidden OrionX folder in your own Google Drive. Google cannot read it. Incognito, cookies, saved passwords and AI API keys are never synced.");how.setTextSize(14);how.setTextColor(Theme.sub);how.setPadding(dp(16),dp(8),dp(16),dp(8));panel.addView(how);
+  TextView how=new TextView(this);how.setText("Carry on where you left off on your other devices. Everything is encrypted with your sync passphrase before it leaves this device, and kept in a hidden OrionX folder in your own Google Drive. Google cannot read it. Incognito, saved passwords and AI API keys are never synced. Cookies sync only if you turn them on.");how.setTextSize(14);how.setTextColor(Theme.sub);how.setPadding(dp(16),dp(8),dp(16),dp(8));panel.addView(how);
   syncStatusView=new TextView(this);syncStatusView.setTextSize(14);syncStatusView.setTextColor(Theme.text);syncStatusView.setPadding(dp(16),dp(4),dp(16),dp(8));syncStatusView.setText(sync.enabled()?sync.status:"Off");panel.addView(syncStatusView);
   section(panel,"ACCOUNT");
   if(!sync.enabled()){
@@ -326,25 +329,26 @@ public class MainActivity extends Activity {
    settingRow(panel,"Sync now","Send this device's tabs and fetch everything else",()->{sync.syncNow(true);syncStatusView.setText("Syncing…");});
    settingRow(panel,"Tabs from other devices","Open what you had open elsewhere",()->otherDevicesTabs());
    settingRow(panel,"Device name",sync.deviceName(),()->promptText("Device name",sync.deviceName(),false,v->p.edit().putString("sync_name",v.trim()).apply()));
-   settingRow(panel,"Turn off sync on this device","Keeps your data in Drive for your other devices",()->{sync.signOut();syncStatusView.setText("Off");});
-   settingRow(panel,"Remove this device's data","Deletes the files this device synced to Drive and turns sync off here. Other devices are not locked out",()->new AlertDialog.Builder(this).setTitle("Remove this device?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->sync.forgetThisDevice(()->syncStatusView.setText("Off"))).show());
+   settingRow(panel,"Turn off sync on this device","Keeps your data in Drive for your other devices",()->{sync.signOut();syncSettings();});
+   settingRow(panel,"Remove this device's data","Deletes the files this device synced to Drive and turns sync off here. Other devices are not locked out",()->new AlertDialog.Builder(this).setTitle("Remove this device?").setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->sync.forgetThisDevice(()->syncSettings())).show());
   }
   section(panel,"WHAT TO SYNC");
   toggle(panel,"Open tabs and scroll position (hand-off)","sync_cat_tabs",false);
-  toggle(panel,"Text typed into forms on the current page (off by default; password and card fields are never included)","sync_cat_form",false);
+  toggle(panel,"Text typed into forms on the current page (password and card fields are never included)","sync_cat_form",false);
   toggle(panel,"Settings (Shields, theme, toolbar, AI choices)","sync_cat_settings",false);
   toggle(panel,"Bookmarks","sync_cat_bookmarks",false);
   toggle(panel,"History","sync_cat_history",false);
   toggle(panel,"Reading list","sync_cat_readinglist",false);
+  toggle(panel,"Cookies, so you stay signed in to websites (WebView tabs; anyone with your Google account and passphrase could use these sessions)","sync_cat_cookies",false);
  });}
  void syncChooseCategories(){
-  String[] keys={"tabs","settings","bookmarks","history","readinglist","form"};
-  String[] labels={"Open tabs and scroll position (hand-off)","Settings","Bookmarks","History","Reading list","Text typed into forms (current page only)"};
+  String[] keys={"tabs","settings","bookmarks","history","readinglist","form","cookies"};
+  String[] labels={"Open tabs and scroll position (hand-off)","Settings","Bookmarks","History","Reading list","Text typed into forms (current page only)","Cookies (stay signed in to websites)"};
   boolean[] on=new boolean[keys.length];SharedPreferences p=getPreferences(0);
   for(int i=0;i<keys.length;i++)on[i]=p.getBoolean("sync_cat_"+keys[i],false);
   new AlertDialog.Builder(this).setTitle("What should sync?").setMultiChoiceItems(labels,on,(d,i,c)->on[i]=c).setCancelable(false)
    .setPositiveButton("Start syncing",(d,w)->{SharedPreferences.Editor e=p.edit();for(int i=0;i<keys.length;i++)e.putBoolean("sync_cat_"+keys[i],on[i]);e.apply();
-    Toast.makeText(this,"Sync is on",Toast.LENGTH_SHORT).show();sync.syncNow(true);if(syncStatusView!=null)syncStatusView.setText("Syncing…");}).show();
+    Toast.makeText(this,"Sync is on",Toast.LENGTH_SHORT).show();sync.syncNow(true);syncSettings();}).show();
  }
  void askSyncPassphrase(){
   LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(20),dp(8),dp(20),0);
@@ -2048,8 +2052,9 @@ public class MainActivity extends Activity {
    CookieManager c=CookieManager.getInstance();c.removeAllCookies(null);c.flush();
   }catch(Exception ignored){}
  }
+ Dialog lastSubPage;
  void subPage(String titleText,java.util.function.Consumer<LinearLayout> fill){
-  Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);
+  Dialog dialog=new Dialog(this,android.R.style.Theme_Material_NoActionBar);lastSubPage=dialog;
   LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(Theme.bg);
   LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.setPadding(dp(10),0,dp(16),0);heading.setBackgroundColor(Theme.panel);
   Button back=new Button(this);back.setText("‹");back.setTextSize(28);back.setContentDescription("Back");back.setTextColor(Theme.text);back.setBackground(round(Theme.panel,12));back.setOnClickListener(v->dialog.dismiss());

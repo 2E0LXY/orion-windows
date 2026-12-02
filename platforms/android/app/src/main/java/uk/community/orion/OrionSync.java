@@ -19,7 +19,7 @@ import uk.community.orion.sync.*;
 /**
  * Orion Connect on Android: end-to-end encrypted sync through the user's own Google Drive app folder.
  * Categories: tabs (hand-off: open pages, scroll position, typed form text), settings, bookmarks, history, reading list.
- * Never synced: Incognito, cookies, saved passwords, AI API keys.
+ * Cookies (opt-in): WebView cookies for hosts you have open, bookmarked or visited. Never synced: Incognito, GeckoView cookies, saved passwords, AI API keys.
  */
 final class OrionSync {
  interface Ui {
@@ -29,7 +29,7 @@ final class OrionSync {
  }
  static final int AUTH_REQUEST = 7730;
  static final String SCOPE = "https://www.googleapis.com/auth/drive.appdata";
- static final String[] CATS = {"tabs", "settings", "bookmarks", "history", "readinglist"};
+ static final String[] CATS = {"tabs", "settings", "bookmarks", "history", "readinglist", "cookies"};
  static final Set<String> SETTING_KEYS = new HashSet<>(Arrays.asList(
   "adblock","addr_top","amp_redirect","autofill_offer","bg_play","boot_logo","clear_on_exit","darkpages","desktop","https_upgrade",
   "images","javascript","lock_private","private_screenshots","safe_browsing","strip_tracking","tab_swipe","update_check","widevine",
@@ -172,6 +172,7 @@ final class OrionSync {
     if (cat("bookmarks")) listsChanged |= syncMap(gen, engine, key, "bookmarks", setLocal("bookmarks"), m -> applySet("bookmarks", m), true, Integer.MAX_VALUE);
     if (cat("readinglist")) listsChanged |= syncMap(gen, engine, key, "readinglist", setLocal("reading_list"), m -> applySet("reading_list", m), true, Integer.MAX_VALUE);
     if (cat("history")) listsChanged |= syncMap(gen, engine, key, "history", historyLocal(), this::applyHistory, false, 300);
+    if (cat("cookies")) syncMap(gen, engine, key, "cookies", cookiesLocal(), this::applyCookies, false, 200);
     if (cat("tabs")) syncTabs(gen, engine, key, session);
     lastSync = System.currentTimeMillis();
     result = "Synced " + android.text.format.DateFormat.getTimeFormat(activity).format(new Date(lastSync));
@@ -303,4 +304,54 @@ final class OrionSync {
    }
   }
  }
+ // ---- Cookies (WebView only). Android exposes cookies per URL as "a=b; c=d" without attributes,
+ // so we record name/value per host and restore them host-only, Secure, Path=/, 30-day expiry.
+ Set<String> cookieHosts() {
+  Set<String> hosts = new LinkedHashSet<>();
+  try { JSONArray a = new JSONArray(prefs.getString("recent_history", "[]")); for (int i = 0; i < a.length(); i++) addHost(hosts, a.optString(i)); } catch (Exception ignored) {}
+  for (String u : prefs.getStringSet("bookmarks", Collections.emptySet())) addHost(hosts, u);
+  for (String u : openTabUrls) addHost(hosts, u);
+  return hosts;
+ }
+ volatile List<String> openTabUrls = new ArrayList<>();
+ static void addHost(Set<String> hosts, String url) {
+  try { android.net.Uri u = android.net.Uri.parse(url); if ("https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null && hosts.size() < 200) hosts.add(u.getHost().toLowerCase(Locale.ROOT)); } catch (Exception ignored) {}
+ }
+ Map<String, String> cookiesLocal() {
+  Map<String, String> m = new HashMap<>();
+  android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+  for (String h : cookieHosts()) {
+   String c = cm.getCookie("https://" + h + "/");
+   if (c == null || c.isEmpty()) continue;
+   TreeMap<String, String> sorted = new TreeMap<>();
+   for (String part : c.split(";\\s*")) { int eq = part.indexOf('='); if (eq <= 0) continue; sorted.put(part.substring(0, eq).trim(), part.substring(eq + 1)); }
+   if (sorted.isEmpty()) continue;
+   try {
+    JSONObject o = new JSONObject(); o.put("host", h); JSONArray arr = new JSONArray(); int size = 0;
+    for (Map.Entry<String, String> e : sorted.entrySet()) { size += e.getKey().length() + e.getValue().length(); if (size > 16000) break; arr.put(new JSONObject().put("n", e.getKey()).put("v", e.getValue())); }
+    o.put("c", arr); m.put(hash(h), o.toString());
+   } catch (Exception ignored) {}
+  }
+  return m;
+ }
+ void applyCookies(Map<String, String> m) {
+  android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+  Map<String, String> mine = cookiesLocal();
+  for (Map.Entry<String, String> x : m.entrySet()) {
+   if (x.getValue().equals(mine.get(x.getKey()))) continue;
+   try {
+    JSONObject o = new JSONObject(x.getValue()); String h = o.getString("host");
+    if (!h.matches("[a-z0-9.-]{1,253}")) continue;
+    JSONArray arr = o.getJSONArray("c");
+    for (int i = 0; i < arr.length(); i++) {
+     JSONObject c = arr.getJSONObject(i); String n = c.optString("n"), v = c.optString("v");
+     if (!n.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]{1,256}") || v.length() > 4096 || v.contains(";") || v.contains("\n") || v.contains("\r")) continue;
+     long exp = c.optLong("e", 0); String age = exp > System.currentTimeMillis() ? "; Max-Age=" + Math.max(60, (exp - System.currentTimeMillis()) / 1000) : "; Max-Age=2592000";
+     cm.setCookie("https://" + h + "/", n + "=" + v + "; Path=/; Secure; SameSite=Lax" + age + (c.optBoolean("h") ? "; HttpOnly" : ""));
+    }
+   } catch (Exception ignored) {}
+  }
+  cm.flush();
+ }
+
 }
