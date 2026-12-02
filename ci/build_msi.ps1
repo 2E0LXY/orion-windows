@@ -41,6 +41,10 @@ $xml = @"
           <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\OrionX\Capabilities" Name="ApplicationDescription" Value="OrionX community browser" Type="string"/>
           <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\OrionX\Capabilities\URLAssociations" Name="http" Value="OrionXHTML" Type="string"/>
           <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\OrionX\Capabilities\URLAssociations" Name="https" Value="OrionXHTML" Type="string"/>
+          <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\OrionX\Capabilities\FileAssociations" Name=".html" Value="OrionXHTML" Type="string"/>
+          <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\OrionX\Capabilities\FileAssociations" Name=".htm" Value="OrionXHTML" Type="string"/>
+          <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\OrionX\shell\open\command" Value="&quot;[INSTALLFOLDER]Orion.exe&quot;" Type="string"/>
+          <RegistryValue Root="HKLM" Key="Software\Classes\OrionXHTML" Name="URL Protocol" Value="" Type="string"/>
           <RegistryValue Root="HKLM" Key="Software\Classes\OrionXHTML\shell\open\command" Value="&quot;[INSTALLFOLDER]Orion.exe&quot; &quot;%1&quot;" Type="string"/>
         </Component>
       </Directory>
