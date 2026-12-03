@@ -156,10 +156,11 @@ ProfilesDb::create_profile(
     ProfilesChange* profiles_change, OverflowMenuItemsChange* overflow_menu_items_change,
     ToolbarItemsChange* toolbar_items_change, ProgrammableButtonsChange* prog_buttons_change)
 {
-    // set seq_num to max(seq_num) rounded up + 1 (the profile will be the last)
+    // set seq_num to max(seq_num) rounded up + 1 (the profile will be the last).
+    // CEIL() needs SQLITE_ENABLE_MATH_FUNCTIONS, which the vcpkg sqlite3 build lacks.
     std::string sql = std::format(R"(
         INSERT INTO profiles (name, icon_name, keyboard_shortcut, is_test, seq_num)
-        VALUES (?, ?, ?, ?, COALESCE((SELECT CEIL(MAX(seq_num)) + 1 FROM profiles), 1))
+        VALUES (?, ?, ?, ?, COALESCE((SELECT CAST(MAX(seq_num) AS INTEGER) + (MAX(seq_num) > CAST(MAX(seq_num) AS INTEGER)) + 1 FROM profiles), 1))
         RETURNING {};
     )", Db::join_strings(get_profile_columns(), ", "));
 
