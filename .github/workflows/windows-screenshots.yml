@@ -1,0 +1,49 @@
+name: OrionX Windows screenshots
+on:
+  push:
+    branches: [claude/windows-shots]
+  workflow_dispatch:
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - name: Download published test build
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download windows-claude-test -R ${{ github.repository }} -p OrionX-Windows-x64-test.zip -D .
+          Expand-Archive OrionX-Windows-x64-test.zip -DestinationPath app
+      - name: Run and capture
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public static class W {
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int ht,bool r);
+            [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int c);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+          }
+          "@
+          [W]::SetProcessDPIAware() | Out-Null
+          New-Item -ItemType Directory shots | Out-Null
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("shots\$name.png"); $g.Dispose(); $bmp.Dispose()
+            Write-Host "screen $($b.Width)x$($b.Height) -> $name"
+          }
+          $exe = Get-ChildItem -Recurse app -Filter Orion.exe | Select-Object -First 1
+          $p = Start-Process $exe.FullName -ArgumentList '--engine=blink' -WorkingDirectory $exe.DirectoryName -PassThru
+          Start-Sleep 2; Shot '00-splash'
+          Start-Sleep 25; $p.Refresh()
+          if ($p.HasExited) { Get-Content "$env:LOCALAPPDATA\OrionX\crash.log" -ErrorAction SilentlyContinue; throw "exited $($p.ExitCode)" }
+          $h = $p.MainWindowHandle
+          [W]::ShowWindow($h, 3) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null; Start-Sleep 4; Shot '01-maximised'
+          [W]::ShowWindow($h, 9) | Out-Null
+          foreach ($w in 1280, 1024, 800) { [W]::MoveWindow($h, 0, 0, $w, 760, $true) | Out-Null; Start-Sleep 3; Shot "02-width-$w" }
+          Stop-Process -Id $p.Id -Force
+      - uses: actions/upload-artifact@v4
+        with: { name: orionx-windows-screenshots, path: shots }
