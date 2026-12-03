@@ -457,6 +457,7 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
                         <!--  Bookmark Button  -->
                         <Button
+                            x:Name="BookmarkToolbarButton"
                             Width="36"
                             Height="36"
                             Background="Transparent"
@@ -473,6 +474,7 @@
 
                         <!--  New Tab Button  -->
                         <Button
+                            x:Name="NewTabToolbarButton"
                             Width="36"
                             Height="36"
                             Background="Transparent"
@@ -489,6 +491,7 @@
 
                         <!--  History Button  -->
                         <Button
+                            x:Name="HistoryToolbarButton"
                             Width="36"
                             Height="36"
                             Background="Transparent"

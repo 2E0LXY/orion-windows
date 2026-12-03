@@ -67,6 +67,7 @@ namespace Orion
                 (int)SidebarPage.windows);
 
             InitializeComponent();
+            InitResponsiveToolbar();
             _ai = new Orion.Ai.AiController(this, RootGrid);
             InitializeTabTracking();
             InitializeTabGroupContextMenus();

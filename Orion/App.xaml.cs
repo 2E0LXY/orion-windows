@@ -143,6 +143,22 @@ namespace Orion
         protected override void OnLaunched(LaunchActivatedEventArgs args)
         {
             SplashWindow? splash = SplashWindow.ShowIfEnabled();
+            if (splash == null)
+            {
+                Launch(null);
+                return;
+            }
+            // Core init and window restore block the UI thread; give the splash
+            // a moment to compose its first frame or it shows as a white box.
+            var t = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
+            t.Interval = TimeSpan.FromMilliseconds(120);
+            t.IsRepeating = false;
+            t.Tick += (_, _) => Launch(splash);
+            t.Start();
+        }
+
+        private void Launch(SplashWindow? splash)
+        {
             // One profile per process: the registry (common orion.db) is
             // readable before core init and is the authority on which
             // profiles exist, their engines, and the default.
