@@ -271,7 +271,7 @@ jobs:
             OrionX-Windows-x64.msi
           retention-days: 14
       - name: Publish test release
-        if: github.ref == 'refs/heads/claude/desktop-builds' && github.event_name != 'pull_request'
+        if: (github.ref == 'refs/heads/claude/desktop-builds' || github.ref == 'refs/heads/claude/windows-polish') && github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
