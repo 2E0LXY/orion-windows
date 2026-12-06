@@ -38,7 +38,7 @@ namespace Orion.Sync
         /// ORION_GOOGLE_DESKTOP_CLIENT_SECRET Actions secret. Empty in local builds.</summary>
         private static string ClientSecret =>
             typeof(GoogleAuth).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-                .FirstOrDefault(a => a.Key == "OrionGoogleClientSecret")?.Value ?? "";
+                .FirstOrDefault(a => a.Key == "OrionGoogleClientSecret")?.Value?.Trim().Trim('"', '\'').Trim() ?? "";
 
         public static bool Configured => ClientSecret.Length > 0;
 

@@ -1087,7 +1087,8 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
+                                <!--  Row 0: legacy Orion sync toggle, hidden (OrionX sync above replaces it)  -->
+                                <RowDefinition Height="0" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 

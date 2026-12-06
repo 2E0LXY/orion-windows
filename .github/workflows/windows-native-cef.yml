@@ -128,6 +128,18 @@ jobs:
           s=re.sub(r'<None Include="([^"]*\$\(VcpkgBinDir\)[^"]*)"',keep,s)
           open(p,'w',encoding='utf-8').write(s)
           print('OrionEngineWK' in s, 'WebKitWebProcess' in s)
+      - name: Check Google sync client secret (no value printed)
+        shell: pwsh
+        env:
+          ORION_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.ORION_GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: |
+          $raw = "$env:ORION_GOOGLE_DESKTOP_CLIENT_SECRET"
+          $t = $raw.Trim().Trim('"').Trim("'").Trim()
+          $sha = if ($t) { ([BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($t))) -replace '-','').Substring(0,8).ToLower() } else { '-' }
+          $fmt = if ($t -match '^GOCSPX-[A-Za-z0-9_-]{20,}$') { 'ok' } else { 'BAD' }
+          Write-Host "desktop client secret: raw length $($raw.Length), cleaned length $($t.Length), sha256[0:8] $sha, format $fmt"
+          if ($fmt -ne 'ok') { Write-Host "::warning::ORION_GOOGLE_DESKTOP_CLIENT_SECRET does not look like a Google desktop client secret (GOCSPX-...)" }
+
       - name: Publish Orion.exe (self-contained, Blink engine)
         env:
           ORION_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.ORION_GOOGLE_DESKTOP_CLIENT_SECRET }}

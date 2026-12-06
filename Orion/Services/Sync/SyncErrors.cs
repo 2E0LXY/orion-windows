@@ -50,7 +50,8 @@ namespace Orion.Sync
         public static string Token(string error) => error switch
         {
             "invalid_grant" => Expired,
-            "invalid_client" or "unauthorized_client" => BadClient,
+            "invalid_client" => BadClient + " Google said invalid_client: the desktop client secret in this build does not match client 482164824267-iojd….",
+            "unauthorized_client" => BadClient + " Google said unauthorized_client: this client type may not use this sign-in flow.",
             "access_denied" or "org_internal" => NotTester,
             _ => "Google sign-in failed (" + Unsafe().Replace(error, "") + ")",
         };
