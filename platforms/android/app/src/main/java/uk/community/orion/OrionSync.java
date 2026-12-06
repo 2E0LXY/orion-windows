@@ -72,7 +72,8 @@ final class OrionSync {
       pendingOk = ok; pendingFail = fail;
       try { activity.startIntentSenderForResult(r.getPendingIntent().getIntentSender(), AUTH_REQUEST, null, 0, 0, 0); }
       catch (Exception e) { fail.accept("Could not open Google sign-in: " + e.getMessage()); }
-     } else { token = r.getAccessToken(); tokenAt = System.currentTimeMillis(); prefs.edit().putBoolean("sync_signed_in", true).apply(); ok.run(); }
+     } else if (!uk.community.orion.sync.SyncErrors.hasDriveScope(r.getGrantedScopes())) { fail.accept(uk.community.orion.sync.SyncErrors.SCOPE_MISSING); }
+     else { token = r.getAccessToken(); tokenAt = System.currentTimeMillis(); prefs.edit().putBoolean("sync_signed_in", true).apply(); ok.run(); }
     })
     .addOnFailureListener(e -> fail.accept(explain(e)));
   } catch (Throwable e) { fail.accept(explain(e)); }
@@ -83,17 +84,15 @@ final class OrionSync {
   try {
    com.google.android.gms.auth.api.identity.AuthorizationResult r =
     com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(data);
+   if (!uk.community.orion.sync.SyncErrors.hasDriveScope(r.getGrantedScopes())) throw new IOException(uk.community.orion.sync.SyncErrors.SCOPE_MISSING);
    token = r.getAccessToken(); tokenAt = System.currentTimeMillis();
-   if (token == null) throw new IOException("No access token");
+   if (token == null) throw new IOException("Google returned no access token. Sign in again.");
    prefs.edit().putBoolean("sync_signed_in", true).apply();
    if (ok != null) ok.run();
   } catch (Exception e) { if (fail != null) fail.accept(result == Activity.RESULT_CANCELED ? "Sign-in cancelled" : explain(e)); }
  }
  static String explain(Throwable e) {
-  String m = String.valueOf(e.getMessage());
-  if (m.contains("10:") || m.contains("DEVELOPER_ERROR")) return "Google rejected this app (OAuth client not set up for uk.community.orion with this signing key)";
-  if (m.contains("7:") || m.contains("NETWORK")) return "No network";
-  return m.length() > 160 ? m.substring(0, 160) : m;
+  return uk.community.orion.sync.SyncErrors.auth(String.valueOf(e.getMessage()));
  }
  /** Background: silent token refresh. Throws AuthExpired when the user must sign in again. */
  String token() throws IOException {
@@ -101,7 +100,7 @@ final class OrionSync {
   try {
    com.google.android.gms.auth.api.identity.AuthorizationResult r = com.google.android.gms.tasks.Tasks.await(
     com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(activity.getApplicationContext()).authorize(request()), 30, TimeUnit.SECONDS);
-   if (r.getPendingIntent() != null || r.getAccessToken() == null) { prefs.edit().putBoolean("sync_signed_in", false).apply(); throw new IOException("Google sign-in needed"); }
+   if (r.getPendingIntent() != null || r.getAccessToken() == null) { prefs.edit().putBoolean("sync_signed_in", false).apply(); throw new IOException(uk.community.orion.sync.SyncErrors.EXPIRED); }
    token = r.getAccessToken(); tokenAt = System.currentTimeMillis(); return token;
   } catch (IOException e) { throw e; } catch (Exception e) { throw new IOException(explain(e)); }
  }

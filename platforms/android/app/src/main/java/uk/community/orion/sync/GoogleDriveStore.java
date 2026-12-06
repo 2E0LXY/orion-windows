@@ -14,7 +14,7 @@ public final class GoogleDriveStore implements DriveStore {
  private interface Op<T> { T run() throws IOException; }
  private <T> T retry(Op<T> op) throws IOException { try { return op.run(); } catch (AuthExpired e) { token.invalidate(lastToken); return op.run(); } }
  private volatile String lastToken;
- public static final class AuthExpired extends IOException { AuthExpired(){super("Google sign-in expired");} }
+ public static final class AuthExpired extends IOException { AuthExpired(){super(SyncErrors.EXPIRED);} }
  private static final String API="https://www.googleapis.com/drive/v3/files",UPLOAD="https://www.googleapis.com/upload/drive/v3/files";
  private final Token token;
  public GoogleDriveStore(Token token){this.token=token;}
@@ -33,7 +33,7 @@ public final class GoogleDriveStore implements DriveStore {
   InputStream in=code>=400?c.getErrorStream():c.getInputStream();
   ByteArrayOutputStream out=new ByteArrayOutputStream();
   if(in!=null)try(InputStream s=in){byte[] b=new byte[16384];int n;while((n=s.read(b))!=-1){out.write(b,0,n);if(out.size()>limit)throw new IOException("Drive response too large");}}
-  if(code>=400){String msg=out.toString("UTF-8");throw new IOException("Drive "+code+": "+(msg.length()>200?msg.substring(0,200):msg));}
+  if(code>=400){throw new IOException(SyncErrors.drive(code,out.toString("UTF-8")));}
   return out.toByteArray();
  }
  @Override public List<FileInfo> list()throws IOException{return retry(this::listOnce);}
@@ -83,6 +83,6 @@ public final class GoogleDriveStore implements DriveStore {
  @Override public void delete(String id)throws IOException{retry(()->{deleteOnce(id);return null;});}
  private void deleteOnce(String id)throws IOException{
   HttpURLConnection c=open(API+"/"+URLEncoder.encode(id,"UTF-8"),"DELETE");
-  try{int code=c.getResponseCode();if(code==401)throw new AuthExpired();if(code>=400&&code!=404)throw new IOException("Drive delete "+code);}finally{c.disconnect();}
+  try{int code=c.getResponseCode();if(code==401)throw new AuthExpired();if(code>=400&&code!=404)throw new IOException(SyncErrors.drive(code,""));}finally{c.disconnect();}
  }
 }
