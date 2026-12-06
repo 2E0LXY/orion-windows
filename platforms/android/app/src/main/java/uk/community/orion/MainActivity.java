@@ -826,40 +826,98 @@ public class MainActivity extends Activity {
    .setNeutralButton("Copy",(d,w)->copyText("Link",url)).setPositiveButton("Open in new tab",(d,w)->{closeAiPage();openInNewTab(url);}).show();
  }
  Button aiPageButton(String label,View.OnClickListener l){Button b=new Button(this);b.setAllCaps(false);b.setText(label);b.setTextColor(Theme.text);b.setBackground(round(Theme.panel,14));b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(12),0,dp(12),0);b.setOnClickListener(l);return b;}
+ // AI answers dock beside the page instead of covering it: above search results
+ // (reads like an answer at the top of the results), below any other page.
+ // The page shrinks to fit; drag the handle to resize, tap it to fold/unfold.
+ boolean aiDockTop;int aiDockHeight=-1;boolean aiDockFolded;TextView aiDockTitle;View aiDockBody,aiDockBar;
+ String aiCurrentUrl(){try{if(geckoActive)return geckoAddress==null?"":geckoAddress;if(selected>=0&&selected<tabs.size()){String u=current().getUrl();return u==null?"":u;}}catch(Exception ignored){}return "";}
+ static boolean isSearchPage(String url){
+  if(url==null||url.isEmpty())return false;Uri u=Uri.parse(url);String h=u.getHost();if(h==null)return false;h=h.toLowerCase(Locale.ROOT);
+  String path=u.getPath()==null?"":u.getPath();String q=null;try{q=u.getQueryParameter("q");if(q==null)q=u.getQueryParameter("query");}catch(Exception ignored){}
+  boolean engine=h.contains("google.")||h.contains("bing.com")||h.contains("duckduckgo.com")||h.contains("startpage.com")||h.contains("search.brave.com")||h.contains("ecosia.org")||h.contains("kagi.com")||h.contains("search.yahoo.");
+  return engine&&q!=null&&!q.isEmpty()&&(path.isEmpty()||path.equals("/")||path.contains("search")||path.equals("/html/"));
+ }
+ int aiDockDefault(){int h=root.getHeight()>0?root.getHeight():getResources().getDisplayMetrics().heightPixels;return Math.round(h*(aiDockTop?0.42f:0.36f));}
+ void aiDockPlace(){
+  if(aiPage==null)return;boolean top=isSearchPage(aiCurrentUrl());
+  if(top==aiDockTop&&aiPage.getParent()==root)return;
+  aiDockTop=top;if(aiPage.getParent()!=null)((android.view.ViewGroup)aiPage.getParent()).removeView(aiPage);
+  int i=root.indexOfChild(content);root.addView(aiPage,top?i:i+1,new LinearLayout.LayoutParams(-1,aiDockFolded?-2:(aiDockHeight>0?aiDockHeight:aiDockDefault())));
+  aiPage.setBackground(aiDockBg());
+ }
+ GradientDrawable aiDockBg(){GradientDrawable d=new GradientDrawable();d.setColor(Theme.bg);d.setStroke(dp(1),Theme.panel);float r=dp(16);d.setCornerRadii(aiDockTop?new float[]{0,0,0,0,r,r,r,r}:new float[]{r,r,r,r,0,0,0,0});return d;}
+ void aiDockFold(boolean fold){
+  aiDockFolded=fold;if(aiDockBody!=null)aiDockBody.setVisibility(fold?View.GONE:View.VISIBLE);if(aiDockBar!=null)aiDockBar.setVisibility(fold?View.GONE:View.VISIBLE);
+  if(aiPage!=null){android.view.ViewGroup.LayoutParams lp=aiPage.getLayoutParams();if(lp!=null){lp.height=fold?-2:(aiDockHeight>0?aiDockHeight:aiDockDefault());aiPage.setLayoutParams(lp);}}
+  if(aiRefresh!=null)aiRefresh.run();
+ }
  void aiChatPanel(){
   if(assistant==null)assistant=newAssistant();
-  if(aiPageShowing()){if(aiRefresh!=null)aiRefresh.run();return;}
-  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(Theme.bg);page.setClickable(true);page.setPadding(dp(14),dp(8),dp(14),dp(8));
-  LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
-  TextView title=new TextView(this);title.setTextSize(14);title.setTextColor(Theme.sub);
-  String pp=getPreferences(0).getString("ai_provider",OrionAssistant.ANTHROPIC);title.setText("Orion AI · "+OrionAssistant.providerName(pp)+" · "+aiModelFor(pp));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-  head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  Button x=aiPageButton("✕",v->closeAiPage());x.setContentDescription("Close answer and return to the page");head.addView(x,new LinearLayout.LayoutParams(dp(48),dp(40)));
+  if(aiPageShowing()){if(aiDockFolded)aiDockFold(false);aiDockPlace();if(aiRefresh!=null)aiRefresh.run();return;}
+  LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setClickable(true);page.setPadding(dp(12),dp(2),dp(12),dp(8));page.setElevation(dp(6));
+  // Handle: grip + status line + expand + close. Drag to resize, tap to fold.
+  LinearLayout head=new LinearLayout(this);head.setOrientation(LinearLayout.VERTICAL);
+  View grip=new View(this);grip.setBackground(round(Theme.sub,3));LinearLayout.LayoutParams glp=new LinearLayout.LayoutParams(dp(40),dp(5));glp.gravity=Gravity.CENTER_HORIZONTAL;glp.topMargin=dp(6);glp.bottomMargin=dp(4);head.addView(grip,glp);
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+  TextView title=new TextView(this);title.setTextSize(14);title.setTextColor(Theme.sub);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);aiDockTitle=title;
+  row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  Button full=aiPageButton("⤢",v->{int h=root.getHeight();int target=(aiDockHeight>0&&aiDockHeight>h*0.7f)?aiDockDefault():Math.round(h*0.82f);aiDockHeight=target;aiDockFold(false);});full.setContentDescription("Expand or shrink the answer");
+  Button x=aiPageButton("✕",v->closeAiPage());x.setContentDescription("Close the answer");
+  LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(dp(44),dp(36));blp.leftMargin=dp(6);row.addView(full,blp);row.addView(x,new LinearLayout.LayoutParams(dp(44),dp(36)));
+  head.addView(row);
+  final float[] drag=new float[3];
+  head.setOnTouchListener((v,e)->{
+   switch(e.getActionMasked()){
+    case MotionEvent.ACTION_DOWN:drag[0]=e.getRawY();drag[1]=aiPage.getHeight();drag[2]=0;return true;
+    case MotionEvent.ACTION_MOVE:{float dy=e.getRawY()-drag[0];if(Math.abs(dy)>dp(6))drag[2]=1;if(drag[2]==0)return true;
+     int min=dp(56),max=Math.max(min,root.getHeight()-dp(140));int h=Math.round(drag[1]+(aiDockTop?dy:-dy));h=Math.max(min,Math.min(max,h));
+     if(aiDockFolded){aiDockFolded=false;aiDockBody.setVisibility(View.VISIBLE);aiDockBar.setVisibility(View.VISIBLE);}
+     android.view.ViewGroup.LayoutParams lp=aiPage.getLayoutParams();lp.height=h;aiPage.setLayoutParams(lp);return true;}
+    case MotionEvent.ACTION_UP:
+     if(drag[2]==0){aiDockFold(!aiDockFolded);return true;}
+     if(aiPage.getHeight()<dp(110)){aiDockFold(true);}else{aiDockHeight=aiPage.getHeight();getPreferences(0).edit().putInt("ai_dock_h",aiDockHeight).apply();}
+     return true;
+    default:return true;}
+  });
+  head.setContentDescription("AI answer. Tap to fold or unfold; drag to resize");
   page.addView(head);
   ScrollView scroll=new ScrollView(this);
-  TextView tv=new TextView(this);tv.setTextSize(16);tv.setTextColor(Theme.text);tv.setLineSpacing(0,1.15f);tv.setTextIsSelectable(true);tv.setLinksClickable(true);tv.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());tv.setPadding(dp(2),dp(8),dp(2),dp(16));
-  scroll.addView(tv);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  HorizontalScrollView barScroll=new HorizontalScrollView(this);LinearLayout bar=new LinearLayout(this);bar.setPadding(0,dp(6),0,0);barScroll.addView(bar);
+  TextView tv=new TextView(this);tv.setTextSize(15.5f);tv.setTextColor(Theme.text);tv.setLineSpacing(0,1.15f);tv.setTextIsSelectable(true);tv.setLinksClickable(true);tv.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());tv.setPadding(dp(2),dp(4),dp(2),dp(8));
+  scroll.addView(tv);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));aiDockBody=scroll;
+  HorizontalScrollView barScroll=new HorizontalScrollView(this);barScroll.setHorizontalScrollBarEnabled(false);LinearLayout bar=new LinearLayout(this);bar.setPadding(0,dp(4),0,0);barScroll.addView(bar);aiDockBar=barScroll;
   Button stop=aiPageButton("Stop",v->{if(assistant.running()){assistant.stop();updateAiBanner();Toast.makeText(this,"Stopped",Toast.LENGTH_SHORT).show();}});
   Button follow=aiPageButton("Ask a follow-up",v->{if(!aiAddr)aiToggleMode();else{address.setText("");address.requestFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(address,0);}});
   Button copy=aiPageButton("Copy",v->copyText("Orion AI",assistant.transcript()));
   Button retry=aiPageButton("Retry",v->{if(lastAiTask!=null&&!assistant.running())aiSubmit(lastAiTask,null);});
   Button settings=aiPageButton("Settings",v->{closeAiPage();aiConnectSettings();});
-  for(Button b2:new Button[]{stop,follow,copy,retry,settings}){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(40));lp.rightMargin=dp(8);bar.addView(b2,lp);}
+  for(Button b2:new Button[]{stop,follow,copy,retry,settings}){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(38));lp.rightMargin=dp(8);bar.addView(b2,lp);}
   page.addView(barScroll,new LinearLayout.LayoutParams(-1,-2));
+  String pp=getPreferences(0).getString("ai_provider",OrionAssistant.ANTHROPIC);String model=OrionAssistant.providerName(pp)+" · "+aiModelFor(pp);
   aiRefresh=()->{
    String t=assistant.transcript();
-   tv.setText(aiFormat(t));
    boolean run=assistant.running();
+   CharSequence f=aiFormat(t);
+   if(aiDockFolded){String last=aiLastAnswerLine(t);title.setText((run?"⏳ ":"✦ ")+(last.isEmpty()?"Orion AI":last));title.setTextColor(Theme.text);}
+   else{title.setText((run?"⏳ Working · ":"✦ Orion AI · ")+model);title.setTextColor(Theme.sub);}
+   tv.setText(f);
    stop.setVisibility(run?View.VISIBLE:View.GONE);follow.setVisibility(run?View.GONE:View.VISIBLE);
    String tail=t.length()>400?t.substring(t.length()-400):t;String tl=tail.toLowerCase(Locale.ROOT);
    retry.setVisibility(!run&&lastAiTask!=null&&(tl.contains("503")||tl.contains("overloaded")||tl.contains("unavailable")||tl.contains("error")||tl.contains("timed out"))?View.VISIBLE:View.GONE);
    if(run||t.length()!=aiShownLen)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));aiShownLen=t.length();
+   aiDockPlace();
   };
-  aiPage=page;aiShownLen=-1;
-  content.addView(page,new FrameLayout.LayoutParams(-1,-1));
+  aiPage=page;aiShownLen=-1;aiDockFolded=false;
+  if(aiDockHeight<=0)aiDockHeight=getPreferences(0).getInt("ai_dock_h",-1);
+  aiDockTop=!isSearchPage(aiCurrentUrl());// force first placement
+  aiDockPlace();
   if(aiFab!=null)aiFab.setVisibility(View.GONE);
   aiRefresh.run();
+ }
+ // Last line of the assistant's reply, for the folded dock.
+ String aiLastAnswerLine(String t){
+  int i=t.lastIndexOf("Assistant: ");if(i<0)return "";String a=t.substring(i+11).trim();
+  for(String l:a.split("\n")){l=l.replaceAll("[*#_`>]","").trim();if(!l.isEmpty()&&!l.startsWith("Tool: ")&&!l.startsWith("Sources"))return l.length()>140?l.substring(0,140)+"…":l;}
+  return "";
  }
 
  String shortVersion(){try{android.content.pm.PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),0);return p.versionName+" (build "+(Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode)+")";}catch(Exception e){return "";}}
@@ -923,7 +981,7 @@ public class MainActivity extends Activity {
  HorizontalScrollView urlTools;
  boolean aiAddr=false;String aiSavedAddr="",aiSavedHint="";
  // Page-driven address updates: while the bar is the AI prompt, remember the URL for when AI mode exits instead of overwriting what the user is typing.
- void pageAddress(String url){if(aiAddr){aiSavedAddr=url;return;}if(!address.hasFocus())address.setText(url);}
+ void pageAddress(String url){if(aiPage!=null)aiPage.post(this::aiDockPlace);if(aiAddr){aiSavedAddr=url;return;}if(!address.hasFocus())address.setText(url);}
  void submit(){if(aiAddr){String q=address.getText().toString().trim();if(!q.isEmpty())aiSubmit(q,()->address.setText(""));return;}closeAiPage();navigate(address.getText().toString());address.clearFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);}
  Button button(String glyph,String label,Runnable r,boolean weight){Button b=new Button(this);b.setText("");b.setContentDescription(label);b.setTooltipText(label);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(0,0,0,0);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x338ab4ff),null,round(0xffffffff,24)));b.setCompoundDrawables(null,new Glyph(glyph),null,null);b.setGravity(Gravity.CENTER);b.setPadding(0,dp(12),0,0);bar.addView(b,new LinearLayout.LayoutParams(weight?0:dp(48),dp(48),weight?1:0));b.setOnClickListener(v->r.run());return b;}
  class Glyph extends Drawable {final String kind;final Paint p=new Paint(3);Glyph(String k){kind=k;setBounds(0,0,dp(24),dp(24));}public void draw(Canvas c){c.save();c.translate(getBounds().left,getBounds().top);c.scale(getBounds().width()/24f,getBounds().height()/24f);p.setColor(Theme.icon);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStyle(Paint.Style.STROKE);Path a=new Path();switch(kind){case "back":a.moveTo(14,5);a.lineTo(7,12);a.lineTo(14,19);a.moveTo(7,12);a.lineTo(21,12);break;case "forward":case "go":a.moveTo(10,5);a.lineTo(17,12);a.lineTo(10,19);a.moveTo(3,12);a.lineTo(17,12);break;case "bookmark":a.moveTo(6,3);a.lineTo(18,3);a.lineTo(18,21);a.lineTo(12,16);a.lineTo(6,21);a.close();break;case "reload":c.drawArc(4,4,20,20,-45,300,false,p);a.moveTo(20,4);a.lineTo(20,10);a.lineTo(14,10);break;case "plus":a.moveTo(12,4);a.lineTo(12,20);a.moveTo(4,12);a.lineTo(20,12);break;case "share":a.moveTo(12,15);a.lineTo(12,3);a.moveTo(7,8);a.lineTo(12,3);a.lineTo(17,8);a.moveTo(5,13);a.lineTo(5,21);a.lineTo(19,21);a.lineTo(19,13);break;case "find":c.drawCircle(10,10,6,p);a.moveTo(15,15);a.lineTo(21,21);break;case "home":a.moveTo(3,11);a.lineTo(12,3);a.lineTo(21,11);a.lineTo(21,21);a.lineTo(3,21);a.close();break;case "orion":p.setColor(Theme.accent);p.setStyle(Paint.Style.FILL);c.drawCircle(12,12,11,p);p.setColor(0xff26354e);c.drawCircle(12,12,8,p);p.setColor(0xfff5faff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.5f);c.drawCircle(12,12,5,p);break;case "tabs":c.drawRoundRect(3,3,21,21,4,4,p);p.setStyle(Paint.Style.FILL);p.setTextSize(11);p.setTextAlign(Paint.Align.CENTER);c.drawText(""+tabs.size(),12,16,p);break;default:p.setStyle(Paint.Style.FILL);for(int i=5;i<=19;i+=7)c.drawCircle(12,i,1.6f,p);}c.drawPath(a,p);c.restore();}public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return PixelFormat.TRANSLUCENT;}}
