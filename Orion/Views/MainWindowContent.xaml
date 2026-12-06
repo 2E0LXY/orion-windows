@@ -411,12 +411,12 @@
                     <!--  Address Bar Container  -->
                     <Border
                         Grid.Column="1"
-                        Height="32"
+                        Height="38"
                         VerticalAlignment="Center"
                         Background="{ThemeResource ControlFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
                         BorderThickness="1"
-                        CornerRadius="4">
+                        CornerRadius="19">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -425,6 +425,9 @@
                             <!--  URL Input  -->
                             <TextBox
                                 x:Name="AddressBarTextBox"
+                                AutomationProperties.Name="Address and search"
+                                Padding="12,6,4,6"
+                                FontSize="14"
                                 Grid.Column="0"
                                 VerticalAlignment="Center"
                                 Background="Transparent"
@@ -437,8 +440,8 @@
                             <Button
                                 x:Name="RefreshButton"
                                 Grid.Column="1"
-                                Width="30"
-                                Height="30"
+                                Width="36"
+                                Height="36"
                                 Padding="0"
                                 Background="Transparent"
                                 BorderThickness="0"
@@ -447,7 +450,7 @@
                                 AutomationProperties.Name="Refresh" ToolTipService.ToolTip="Refresh">
                                 <FontIcon
                                     FontFamily="Segoe MDL2 Assets"
-                                    FontSize="12"
+                                    FontSize="16"
                                     Glyph="&#xE72C;" />
                             </Button>
                         </Grid>
@@ -666,6 +669,7 @@
                     <TabView
                         x:Name="HorizontalTabStrip"
                         Grid.Row="0"
+                        Margin="8,4,8,0"
                         CanDragTabs="True"
                         CanReorderTabs="True"
                         IsAddTabButtonVisible="False"
