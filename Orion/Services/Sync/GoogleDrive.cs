@@ -143,7 +143,7 @@ namespace Orion.Sync
                     : "Sign-in was cancelled. You can close this tab.", timeout.Token);
             }
             if (code == null)
-                throw new IOException(error == "access_denied" ? "Sign-in cancelled" : "Google sign-in failed: " + error);
+                throw new IOException(error == "access_denied" ? "Sign-in cancelled (or this Google account is not a test user of OrionX)" : SyncErrors.Token(error ?? "unknown"));
 
             JsonObject tok = await TokenRequest(new Dictionary<string, string>
             {
@@ -154,6 +154,8 @@ namespace Orion.Sync
                 ["grant_type"] = "authorization_code",
                 ["code_verifier"] = verifier,
             });
+            if (!SyncErrors.HasDriveScope((string?)tok["scope"]))
+                throw new IOException(SyncErrors.ScopeMissing);
             string refresh = (string?)tok["refresh_token"] ?? "";
             if (refresh.Length == 0) throw new IOException("Google did not return a refresh token");
             SaveRefresh(refresh);
@@ -185,13 +187,13 @@ namespace Orion.Sync
             try { o = JsonNode.Parse(body) as JsonObject; } catch (Exception) { }
             if (!r.IsSuccessStatusCode || o == null)
             {
-                string err = (string?)o?["error"] ?? ((int)r.StatusCode).ToString();
+                string err = (string?)o?["error"] ?? ("http_" + (int)r.StatusCode);
                 if (err == "invalid_grant")
                 {
                     ClearRefresh();
-                    throw new SignInRequiredException("Google sign-in expired; sign in again");
+                    throw new SignInRequiredException(SyncErrors.Expired);
                 }
-                throw new IOException("Google token error: " + err);
+                throw new IOException(SyncErrors.Token(err));
             }
             return o;
         }
@@ -202,7 +204,7 @@ namespace Orion.Sync
         {
             if (_access != null && DateTime.UtcNow < _accessUntil) return _access;
             string rt = LoadRefresh();
-            if (rt.Length == 0) throw new SignInRequiredException("Sign in with Google first");
+            if (rt.Length == 0) throw new SignInRequiredException("Sign in with Google first.");
             Remember(await TokenRequest(new Dictionary<string, string>
             {
                 ["refresh_token"] = rt,
@@ -235,8 +237,11 @@ namespace Orion.Sync
                 if (!r.IsSuccessStatusCode && r.StatusCode != HttpStatusCode.NotFound)
                 {
                     string msg = await r.Content.ReadAsStringAsync();
+                    int code = (int)r.StatusCode;
                     r.Dispose();
-                    throw new IOException($"Drive {(int)r.StatusCode}: {(msg.Length > 200 ? msg[..200] : msg)}");
+                    string text = SyncErrors.Drive(code, msg);
+                    if (code == 401) throw new SignInRequiredException(text);
+                    throw new IOException(text);
                 }
                 return r;
             }
