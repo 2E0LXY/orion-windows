@@ -164,7 +164,9 @@
         Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
         KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>
-            <!--  Custom Title Bar with Address Bar  -->
+            <!--  Title bar: sidebar/profile/group controls + horizontal tabs  -->
+            <RowDefinition Height="Auto" />
+            <!--  Navigation toolbar  -->
             <RowDefinition Height="Auto" />
             <!--  SplitView (sidebar + content)  -->
             <RowDefinition Height="*" />
@@ -242,6 +244,63 @@
                         </StackPanel>
                     </Button>
 
+
+
+                </StackPanel>
+            </TitleBar.LeftHeader>
+
+            <!--  Horizontal tabs live in the title bar row (Chrome-style)  -->
+            <TitleBar.Content>
+            <!--  Horizontal Tab Strip  -->
+            <TabView
+                x:Name="HorizontalTabStrip"
+                VerticalAlignment="Bottom"
+                Background="Transparent"
+                Margin="8,4,8,0"
+                CanDragTabs="True"
+                CanReorderTabs="True"
+                IsAddTabButtonVisible="False"
+                SelectionChanged="TabStrip_SelectionChanged"
+                TabCloseRequested="TabStrip_TabCloseRequested"
+                TabItemsSource="{x:Bind ViewModel.FlattenedActiveGroupTabs, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.HorizontalTabsVisibility, Mode=OneWay}">
+                <TabView.TabItemTemplate>
+                    <DataTemplate x:DataType="models:BrowserTab">
+                        <controls:OrionTabViewItem
+                            MaxWidth="{x:Bind TabMaxWidth, Mode=OneWay}"
+                            Header="{x:Bind DisplayHeader, Mode=OneWay}"
+                            IconSource="{x:Bind FaviconIconSource, Mode=OneWay}"
+                            IsClosable="{x:Bind DisplayIsClosable, Mode=OneWay}"
+                            IsLoading="{x:Bind ShowsLoadingIndicator, Mode=OneWay}"
+                            Opacity="{x:Bind TitleOpacity, Mode=OneWay}"
+                            PointerCaptureLost="Tab_PointerExited"
+                            PointerEntered="Tab_PointerEntered"
+                            PointerExited="Tab_PointerExited"
+                            RightTapped="HorizontalTab_RightTapped"
+                            Tag="{x:Bind}" />
+                    </DataTemplate>
+                </TabView.TabItemTemplate>
+            </TabView>
+            </TitleBar.Content>
+
+        </controls:StretchTitleBar>
+
+        <!--  Navigation toolbar (below the tab row): back/forward/home, omnibox, actions  -->
+        <Grid
+            x:Name="NavToolbar"
+            Grid.Row="1"
+            Padding="6,4,6,6"
+            Background="{ThemeResource LayerFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1"
+            ColumnSpacing="4"
+            Visibility="{x:Bind ViewModel.TitleBarVisibility, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
                     <!--  Back Button  -->
                     <Button
                         x:Name="BackButton"
@@ -272,12 +331,8 @@
                         </Button.KeyboardAccelerators>
                         <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE80F;" />
                     </Button>
-                </StackPanel>
-            </TitleBar.LeftHeader>
-
-            <!--  Address Bar  -->
-            <TitleBar.Content>
-                <Grid>
+            </StackPanel>
+            <Grid Grid.Column="1">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" MinWidth="200" />
@@ -545,10 +600,8 @@
                         </TabView.TabItemTemplate>
                     </TabView>
 
-                </Grid>
-            </TitleBar.Content>
-
-            <TitleBar.RightHeader>
+            </Grid>
+            <Border Grid.Column="2">
                 <StackPanel Orientation="Horizontal">
                     <!--  Per-extension action buttons (populated dynamically)  -->
                     <StackPanel x:Name="ExtensionToolbarItems" Orientation="Horizontal" />
@@ -642,12 +695,12 @@
                             Glyph="&#xE700;" />
                     </Button>
                 </StackPanel>
-            </TitleBar.RightHeader>
-        </controls:StretchTitleBar>
+            </Border>
+        </Grid>
 
         <SplitView
             x:Name="SidebarSplitView"
-            Grid.Row="1"
+            Grid.Row="2"
             DisplayMode="Inline"
             IsPaneOpen="{x:Bind ViewModel.ShowSidebar, Mode=TwoWay}"
             OpenPaneLength="280"
@@ -665,35 +718,6 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!--  Horizontal Tab Strip  -->
-                    <TabView
-                        x:Name="HorizontalTabStrip"
-                        Grid.Row="0"
-                        Margin="8,4,8,0"
-                        CanDragTabs="True"
-                        CanReorderTabs="True"
-                        IsAddTabButtonVisible="False"
-                        SelectionChanged="TabStrip_SelectionChanged"
-                        TabCloseRequested="TabStrip_TabCloseRequested"
-                        TabItemsSource="{x:Bind ViewModel.FlattenedActiveGroupTabs, Mode=OneWay}"
-                        Visibility="{x:Bind ViewModel.HorizontalTabsVisibility, Mode=OneWay}">
-                        <TabView.TabItemTemplate>
-                            <DataTemplate x:DataType="models:BrowserTab">
-                                <controls:OrionTabViewItem
-                                    MaxWidth="{x:Bind TabMaxWidth, Mode=OneWay}"
-                                    Header="{x:Bind DisplayHeader, Mode=OneWay}"
-                                    IconSource="{x:Bind FaviconIconSource, Mode=OneWay}"
-                                    IsClosable="{x:Bind DisplayIsClosable, Mode=OneWay}"
-                                    IsLoading="{x:Bind ShowsLoadingIndicator, Mode=OneWay}"
-                                    Opacity="{x:Bind TitleOpacity, Mode=OneWay}"
-                                    PointerCaptureLost="Tab_PointerExited"
-                                    PointerEntered="Tab_PointerEntered"
-                                    PointerExited="Tab_PointerExited"
-                                    RightTapped="HorizontalTab_RightTapped"
-                                    Tag="{x:Bind}" />
-                            </DataTemplate>
-                        </TabView.TabItemTemplate>
-                    </TabView>
 
                     <!--  Bookmark Bar  -->
                     <Border
