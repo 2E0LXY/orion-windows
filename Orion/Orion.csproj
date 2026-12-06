@@ -92,6 +92,15 @@
     <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 
+  <!-- Google Drive sync: desktop OAuth client secret comes from the CI secret
+       ORION_GOOGLE_DESKTOP_CLIENT_SECRET (environment); never committed. -->
+  <ItemGroup Condition="'$(ORION_GOOGLE_DESKTOP_CLIENT_SECRET)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>OrionGoogleClientSecret</_Parameter1>
+      <_Parameter2>$(ORION_GOOGLE_DESKTOP_CLIENT_SECRET)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.11.0-beta1.25173.1">

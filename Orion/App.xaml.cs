@@ -273,6 +273,10 @@ namespace Orion
             if (StartupUrl != null && _window is MainWindow startWin)
                 OpenStartupUrl(startWin, StartupUrl);
 
+            // Google Drive sync (opt-in): periodic background pass for this profile.
+            try { Orion.Sync.OrionConnect.Start(); }
+            catch (Exception ex) { WriteCrashLog(ex); }
+
             // Reopen the other profiles that were open at the last Quit Orion
             // (recorded by the quit broadcast, consumed by Program.Main). Each
             // gets its own process; a duplicate spawn is a no-op thanks to the

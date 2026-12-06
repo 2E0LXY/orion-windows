@@ -10,6 +10,7 @@ namespace Orion
 
         private void LoadSyncSettings()
         {
+            BuildOrionConnectPanel();
             _isLoadingSettings = true;
 
             EnableCrossDeviceSyncCheckBox.IsChecked = OrionBackend.GetBoolSetting(ProfileId,

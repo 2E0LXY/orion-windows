@@ -129,8 +129,11 @@ jobs:
           open(p,'w',encoding='utf-8').write(s)
           print('OrionEngineWK' in s, 'WebKitWebProcess' in s)
       - name: Publish Orion.exe (self-contained, Blink engine)
+        env:
+          ORION_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.ORION_GOOGLE_DESKTOP_CLIENT_SECRET }}
         shell: cmd
         run: |
+          if defined ORION_GOOGLE_DESKTOP_CLIENT_SECRET (echo Google Drive sync: configured) else (echo ::warning::Google Drive sync not configured - add the ORION_GOOGLE_DESKTOP_CLIENT_SECRET Actions secret)
           msbuild Orion\Orion.csproj /t:Restore /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64 /v:m
           if errorlevel 1 exit /b 1
           msbuild Orion\Orion.csproj /t:Publish /p:Configuration=Release /p:Platform=x64 /p:SelfContained=true /p:RuntimeIdentifier=win-x64 /p:BuildProjectReferences=false /p:SolutionDir=%CD%\ /v:m

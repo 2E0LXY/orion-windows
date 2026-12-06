@@ -1078,6 +1078,9 @@
                             FontWeight="SemiBold"
                             Text="Sync" />
 
+                        <!--  OrionX Google Drive sync (built in code: SettingsPage.OrionConnect.cs)  -->
+                        <StackPanel x:Name="OrionConnectPanel" Margin="0,0,0,28" Spacing="10" />
+
                         <Grid ColumnSpacing="12" RowSpacing="10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="200" />
