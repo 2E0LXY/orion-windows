@@ -8,6 +8,34 @@ namespace Orion
         public StartPage()
         {
             InitializeComponent();
+            Loaded += (_, _) => LoadReferenceArtwork();
+        }
+
+        private void LoadReferenceArtwork()
+        {
+            LoadAsset(ReferenceLandscape, "mountain-nebula.jpg");
+            LoadAsset(ReferenceYouTubeLogo, "youtube.png");
+            LoadAsset(ReferenceGmailLogo, "gmail.png");
+            LoadAsset(ReferenceMapsLogo, "maps.png");
+            LoadAsset(ReferenceBBCLogo, "bbc.png");
+            LoadAsset(ReferenceAmazonLogo, "amazon.png");
+        }
+
+        private static void LoadAsset(Image image, string name)
+        {
+            string path = System.IO.Path.Combine(System.AppContext.BaseDirectory, "Assets", "Reference", name);
+            if (!System.IO.File.Exists(path)) return;
+            image.ImageOpened += (_, _) =>
+            {
+                image.Visibility = Visibility.Visible;
+                if (image.Parent is Grid grid)
+                {
+                    foreach (var child in grid.Children)
+                        if (child is FontIcon icon) icon.Visibility = Visibility.Collapsed;
+                }
+            };
+            image.ImageFailed += (_, _) => image.Visibility = Visibility.Collapsed;
+            image.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new System.Uri(path));
         }
 
         private void Favorite_Click(object sender, RoutedEventArgs e)
