@@ -24,6 +24,9 @@ jobs:
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int c);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
           }
           "@
           [W]::SetProcessDPIAware() | Out-Null
@@ -35,6 +38,17 @@ jobs:
             $bmp.Save("shots\$name.png"); $g.Dispose(); $bmp.Dispose()
             Write-Host "screen $($b.Width)x$($b.Height) -> $name"
           }
+          function WinShot($h, $name) {
+            $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null
+            $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+            $g = [System.Drawing.Graphics]::FromImage($bmp); $hdc = $g.GetHdc()
+            [W]::PrintWindow($h, $hdc, 2) | Out-Null
+            $g.ReleaseHdc($hdc); $bmp.Save("shots\$name.png"); $g.Dispose(); $bmp.Dispose()
+            Write-Host "window $($r.R - $r.L)x$($r.B - $r.T) -> $name"
+          }
+          # dark app theme, like the reference
+          New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Force | Out-Null
+          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -Value 0 -Type DWord
           $exe = Get-ChildItem -Recurse app -Filter Orion.exe | Select-Object -First 1
           $p = Start-Process $exe.FullName -ArgumentList '--engine=blink' -WorkingDirectory $exe.DirectoryName -PassThru
           Start-Sleep 2; Shot '00-splash'
@@ -44,6 +58,7 @@ jobs:
           [W]::ShowWindow($h, 3) | Out-Null; [W]::SetForegroundWindow($h) | Out-Null; Start-Sleep 4; Shot '01-maximised'
           [W]::ShowWindow($h, 9) | Out-Null
           foreach ($w in 1280, 1024, 800) { [W]::MoveWindow($h, 0, 0, $w, 760, $true) | Out-Null; Start-Sleep 3; Shot "02-width-$w" }
+          foreach ($s in @(@(1536,864),@(1280,720))) { [W]::MoveWindow($h, 0, 0, $s[0], $s[1], $true) | Out-Null; Start-Sleep 4; WinShot $h "03-window-$($s[0])x$($s[1])" }
           Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         with: { name: orionx-windows-screenshots, path: shots }
