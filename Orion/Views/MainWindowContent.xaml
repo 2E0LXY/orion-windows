@@ -310,7 +310,7 @@
                         Command="{x:Bind ViewModel.ActiveTabViewModel.GoBackCommand, Mode=OneWay}"
                         Content="&#xE72B;"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Back" ToolTipService.ToolTip="Back" />
+                        AutomationProperties.Name="Back" ToolTipService.ToolTip="Back" CornerRadius="10" />
 
                     <!--  Forward Button  -->
                     <Button
@@ -321,11 +321,11 @@
                         Command="{x:Bind ViewModel.ActiveTabViewModel.GoForwardCommand, Mode=OneWay}"
                         Content="&#xE72A;"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Forward" ToolTipService.ToolTip="Forward" />
+                        AutomationProperties.Name="Forward" ToolTipService.ToolTip="Forward" CornerRadius="10" />
                     <!-- Home uses the existing Orion start-page navigation. -->
                     <Button x:Name="HomeToolbarButton" Width="36" Height="36" Margin="4,0,0,0"
                         Click="HomeToolbarButton_Click" AutomationProperties.Name="Home"
-                        ToolTipService.ToolTip="Home (Ctrl+Shift+H)">
+                        ToolTipService.ToolTip="Home (Ctrl+Shift+H)" CornerRadius="10">
                         <Button.KeyboardAccelerators>
                             <KeyboardAccelerator Key="H" Modifiers="Control,Shift" />
                         </Button.KeyboardAccelerators>
@@ -502,7 +502,7 @@
                                 BorderThickness="0"
                                 Click="RefreshButton_Click"
                                 IsEnabled="{x:Bind ViewModel.ActiveTabViewModel.HasNativeWebView, Mode=OneWay}"
-                                AutomationProperties.Name="Refresh" ToolTipService.ToolTip="Refresh">
+                                AutomationProperties.Name="Refresh" ToolTipService.ToolTip="Refresh" CornerRadius="10">
                                 <FontIcon
                                     FontFamily="Segoe MDL2 Assets"
                                     FontSize="16"
@@ -523,7 +523,7 @@
                             Click="BookmarkButton_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            AutomationProperties.Name="Bookmark this page" ToolTipService.ToolTip="Bookmark this page">
+                            AutomationProperties.Name="Bookmark this page" ToolTipService.ToolTip="Bookmark this page" CornerRadius="10">
                             <FontIcon
                                 FontFamily="Segoe MDL2 Assets"
                                 FontSize="14"
@@ -540,7 +540,7 @@
                             Click="NewTab_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            AutomationProperties.Name="New tab" ToolTipService.ToolTip="New tab">
+                            AutomationProperties.Name="New tab" ToolTipService.ToolTip="New tab" CornerRadius="10">
                             <FontIcon
                                 FontFamily="Segoe MDL2 Assets"
                                 FontSize="14"
@@ -557,7 +557,7 @@
                             Click="SidebarHistory_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            AutomationProperties.Name="History" ToolTipService.ToolTip="History">
+                            AutomationProperties.Name="History" ToolTipService.ToolTip="History" CornerRadius="10">
                             <FontIcon
                                 FontFamily="Segoe MDL2 Assets"
                                 FontSize="14"
@@ -614,7 +614,7 @@
                         Margin="8,0,4,0"
                         Click="DownloadsButton_Click"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Downloads" ToolTipService.ToolTip="Downloads">
+                        AutomationProperties.Name="Downloads" ToolTipService.ToolTip="Downloads" CornerRadius="10">
                         <Grid>
                             <FontIcon
                                 x:Name="DownloadsIcon"
@@ -641,7 +641,7 @@
                         Margin="0,0,4,0"
                         Click="AiToolbarButton_Click"
                         AutomationProperties.Name="Orion AI assistant"
-                        ToolTipService.ToolTip="Orion AI assistant (Ctrl+Shift+A)">
+                        ToolTipService.ToolTip="Orion AI assistant (Ctrl+Shift+A)" CornerRadius="10">
                         <Button.KeyboardAccelerators>
                             <KeyboardAccelerator Key="A" Modifiers="Control,Shift" />
                         </Button.KeyboardAccelerators>
@@ -659,7 +659,7 @@
                         Margin="0,0,4,0"
                         Click="ExtensionsButton_Click"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Extensions" ToolTipService.ToolTip="Extensions">
+                        AutomationProperties.Name="Extensions" ToolTipService.ToolTip="Extensions" CornerRadius="10">
                         <FontIcon
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="14"
@@ -674,7 +674,7 @@
                         Margin="0,0,4,0"
                         Click="TabOverviewButton_Click"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Tab overview" ToolTipService.ToolTip="Tab overview">
+                        AutomationProperties.Name="Tab overview" ToolTipService.ToolTip="Tab overview" CornerRadius="10">
                         <FontIcon
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="14"
@@ -688,7 +688,7 @@
                         Height="36"
                         Margin="0,0,0,0"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Menu" ToolTipService.ToolTip="Menu">
+                        AutomationProperties.Name="Menu" ToolTipService.ToolTip="Menu" CornerRadius="10">
                         <FontIcon
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="14"
