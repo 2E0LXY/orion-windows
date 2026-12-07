@@ -1,7 +1,7 @@
 name: OrionX Windows native (CEF only)
 on:
   push:
-    branches: [claude/desktop-builds, gpt/windows-cef, gpt/desktop-visual-polish, claude/windows-polish]
+    branches: [claude/desktop-builds, gpt/windows-cef, gpt/desktop-visual-polish, claude/windows-polish, gpt/reference-home]
   pull_request:
     branches: [claude/desktop-builds]
   workflow_dispatch:
