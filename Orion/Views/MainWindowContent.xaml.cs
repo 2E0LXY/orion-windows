@@ -106,7 +106,7 @@ namespace Orion
                     case "settings": OpenSettingsTab(); break;
                 }
             };
-            StartPageContent.AiRequested += (_, prompt) => _ai?.OpenWithDraft(prompt);
+            StartPageContent.AiRequested += (_, prompt) => _ai?.Ask(prompt);
 
             // Initialize profile-dependent settings
             long pid = ViewModel.ActiveProfileId;
@@ -149,6 +149,9 @@ namespace Orion
         }
 
         private void AiToolbarButton_Click(object sender, RoutedEventArgs e) => _ai?.Toggle();
+
+        // The docked AI sidebar replaces the start page's own AI panel while it is open.
+        internal void OnAiSidebarChanged(bool open) => StartPageContent.SuppressAiPanel(open);
 
         private void OnBookmarksChanged()
         {

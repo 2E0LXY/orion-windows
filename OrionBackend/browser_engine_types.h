@@ -141,6 +141,10 @@ typedef void(__cdecl* AuthCredentialsRequestedCallback)(
     const wchar_t* host, int32_t port, int32_t isProxy,
     const wchar_t* realm, int64_t requestId);
 
+// Result of evaluateJavaScript: requestId as passed in; resultJson is the
+// JSON-serialised value (returnByValue), or nullptr on failure.
+typedef void(__cdecl* ScriptResultCallback)(int32_t requestId, const char* resultJson);
+
 // Callbacks supplied by the caller when creating a browser view.
 // Layout is mirrored by hand in C# (OrionBackend.BrowserCallbacks);
 // only append new fields at the end, and keep both sides in sync.
@@ -166,6 +170,7 @@ struct BrowserCallbacks
     DevToolsViewChangedCallback devToolsViewChanged;
     CloseRequestedCallback closeRequested;
     AuthCredentialsRequestedCallback authCredentialsRequested;
+    ScriptResultCallback scriptResult;
 };
 
 // ──────────────────────────────────────────────────────────────────────────

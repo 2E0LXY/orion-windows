@@ -75,6 +75,9 @@ public:
     // to at most maxPixelWidth (0 = native size) and encoded as JPEG. The
     // result arrives via the view's snapshotTaken callback (nullptr/0 on
     // failure). Only reliable while the view is (or was just) visible.
+    // Evaluates script in the main frame and returns the JSON-serialised
+    // result via the view's scriptResult callback (nullptr on failure).
+    virtual void evaluateJavaScript(HWND hwnd, int32_t requestId, const char* script) = 0;
     virtual void requestTabSnapshot(HWND hwnd, int32_t maxPixelWidth) = 0;
     // Pushes the embedder's effective UI appearance (drives CSS
     // prefers-color-scheme). Applied to every live and future view; web

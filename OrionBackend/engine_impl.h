@@ -63,6 +63,7 @@ void stopFindInPage(HWND hwnd, bool clearSelection);
 // snapshotTaken callback; nullptr/0 on failure. Only reliable while the
 // view is (or was just) visible.
 void requestTabSnapshot(HWND hwnd, int32_t maxPixelWidth);
+void evaluateJavaScript(HWND hwnd, int32_t requestId, const char* script);
 // Pushes the embedder's effective UI appearance (drives prefers-color-scheme).
 // Applied to every live and future view; web content follows this value, not
 // the OS.

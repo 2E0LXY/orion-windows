@@ -49,6 +49,7 @@ public:
     }
     void stopFindInPage(HWND hwnd, bool clearSelection) override { ::stopFindInPage(hwnd, clearSelection); }
     void requestTabSnapshot(HWND hwnd, int32_t maxPixelWidth) override { ::requestTabSnapshot(hwnd, maxPixelWidth); }
+    void evaluateJavaScript(HWND hwnd, int32_t requestId, const char* script) override { ::evaluateJavaScript(hwnd, requestId, script); }
     void setUseDarkAppearance(bool useDarkAppearance) override { ::setUseDarkAppearance(useDarkAppearance); }
     void respondToMediaAccessPermission(int64_t requestId, bool allow) override
     {

@@ -238,6 +238,7 @@ struct BrowserEntry
     CefRefPtr<CefRegistration> devToolsRegistration;
     int nextDevToolsMsgId = 1;
     int pendingSnapshotMsgId = 0;  // 0 = no snapshot in flight
+    std::unordered_map<int, int32_t> pendingEvals;  // DevTools msg id -> caller request id
     int64_t profileId = 0;
     bool isElementFullscreen = false;
     bool closeInitiated = false;   // close came from our code, not the page
@@ -293,6 +294,13 @@ public:
             message_id == m_entry->pendingSnapshotMsgId) {
             m_entry->pendingSnapshotMsgId = 0;
             handleSnapshotResult(success, result, result_size);
+            return;
+        }
+
+        if (auto ev = m_entry->pendingEvals.find(message_id); ev != m_entry->pendingEvals.end()) {
+            int32_t requestId = ev->second;
+            m_entry->pendingEvals.erase(ev);
+            handleEvalResult(requestId, success, result, result_size);
             return;
         }
 
@@ -720,6 +728,24 @@ public:
             scrapeCredentialsViaDevTools(browser);
         }
         return true;
+    }
+
+    void handleEvalResult(int32_t requestId, bool success, const void* result, size_t result_size)
+    {
+        if (!m_entry->callbacks.scriptResult) return;
+        std::string out;
+        if (success && result && result_size > 0) {
+            auto parsed = CefParseJSON(result, result_size, JSON_PARSER_RFC);
+            auto dict = parsed ? parsed->GetDictionary() : nullptr;
+            if (dict && !dict->HasKey("exceptionDetails") && dict->HasKey("result")) {
+                auto r = dict->GetDictionary("result");
+                if (r && r->HasKey("value"))
+                    out = CefWriteJSON(r->GetValue("value"), JSON_WRITER_DEFAULT).ToString();
+                else if (r)
+                    out = "null";
+            }
+        }
+        m_entry->callbacks.scriptResult(requestId, out.empty() ? nullptr : out.c_str());
     }
 
     void scrapeCredentialsViaDevTools(CefRefPtr<CefBrowser> browser)
@@ -1739,6 +1765,23 @@ void findInPage(HWND hwnd, const char* text, bool forward, bool findNext)
     auto it = g_browsers.find(hwnd);
     if (it == g_browsers.end() || !it->second->browser) return;
     it->second->browser->GetHost()->Find(text, forward, /*matchCase=*/false, findNext);
+}
+
+void evaluateJavaScript(HWND hwnd, int32_t requestId, const char* script)
+{
+    auto it = g_browsers.find(hwnd);
+    if (it == g_browsers.end()) return;
+    BrowserEntry& entry = *it->second;
+    auto fail = [&] { if (entry.callbacks.scriptResult) entry.callbacks.scriptResult(requestId, nullptr); };
+    if (!entry.browser) { fail(); return; }
+    auto params = CefDictionaryValue::Create();
+    params->SetString("expression", script);
+    params->SetBool("returnByValue", true);
+    params->SetBool("awaitPromise", true);
+    // Pass 0 and keep the returned id (explicit ids may collide; see requestSnapshot).
+    int msgId = entry.browser->GetHost()->ExecuteDevToolsMethod(0, "Runtime.evaluate", params);
+    if (msgId == 0) { fail(); return; }
+    entry.pendingEvals[msgId] = requestId;
 }
 
 void requestTabSnapshot(HWND hwnd, int32_t maxPixelWidth)

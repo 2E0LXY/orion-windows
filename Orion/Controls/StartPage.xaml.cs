@@ -60,11 +60,22 @@ namespace Orion
             var query = HomeSearchBox.Text.Trim();
             if (query.Length > 0) SearchRequested?.Invoke(this, query);
         }
-        private bool _aiDismissed;
+        private bool _aiDismissed, _aiSuppressed;
+        private double _lastWidth;
         private void Home_SizeChanged(object sender, SizeChangedEventArgs e)
         {
+            _lastWidth = e.NewSize.Width;
+            UpdateAiPanel();
+        }
+        private void UpdateAiPanel()
+        {
             if (HomeAiPanel != null)
-                HomeAiPanel.Visibility = !_aiDismissed && e.NewSize.Width >= 1080 ? Visibility.Visible : Visibility.Collapsed;
+                HomeAiPanel.Visibility = !_aiDismissed && !_aiSuppressed && _lastWidth >= 1080 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        public void SuppressAiPanel(bool suppressed)
+        {
+            _aiSuppressed = suppressed;
+            UpdateAiPanel();
         }
         private void HideAi_Click(object sender, RoutedEventArgs e)
         {

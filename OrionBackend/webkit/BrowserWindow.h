@@ -55,6 +55,7 @@ public:
     // Result of a takeSnapshot call: encoded JPEG bytes of the visible
     // viewport, or nullptr/0 on failure. data is only valid for the call.
     virtual void snapshotTaken(const uint8_t* data, int32_t size) {}
+    virtual void scriptResult(int32_t requestId, const char* resultJson) {}
     // Page-initiated close (window.close()) the page was allowed to make;
     // the embedder closes the hosting tab or popup window.
     virtual void closeRequested() {}

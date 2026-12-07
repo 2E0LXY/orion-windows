@@ -55,6 +55,7 @@ namespace Orion
         {
             if (e.PropertyName == nameof(MainWindowViewModel.ActiveTab))
             {
+                _ai?.OnActiveTabChanged();
                 BrowserTab? tab = ViewModel.ActiveTab;
                 if (tab != null)
                     OnActiveTabChanged(tab);

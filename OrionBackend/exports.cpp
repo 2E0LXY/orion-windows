@@ -1029,6 +1029,14 @@ extern "C" __declspec(dllexport) void StopFindInPage(HWND hwnd, int32_t clearSel
 // maxPixelWidth wide; 0 = native size). The result arrives via the view's
 // snapshotTaken callback; nullptr/0 on failure. Only reliable while the
 // view is (or was just) visible — hidden views can't paint.
+// Evaluates script in the view's main frame; the JSON-serialised result
+// (or nullptr) arrives via the view's scriptResult callback with requestId.
+extern "C" __declspec(dllexport) void EvaluateJavaScriptWithResult(HWND hwnd, int32_t requestId, const char* script)
+{
+    if (BrowserEngine* engine = orionLoadedEngine())
+        engine->evaluateJavaScript(hwnd, requestId, script ? script : "");
+}
+
 extern "C" __declspec(dllexport) void RequestTabSnapshot(HWND hwnd, int32_t maxPixelWidth)
 {
     if (BrowserEngine* engine = orionLoadedEngine())

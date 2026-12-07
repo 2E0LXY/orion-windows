@@ -39,6 +39,11 @@ public:
     int32_t contextMenuRequested(const ContextMenuRequest& request) override;
     void findResult(int32_t matchCount, int32_t activeMatchOrdinal) override;
     void snapshotTaken(const uint8_t* data, int32_t size) override;
+    void scriptResult(int32_t requestId, const char* resultJson) override
+    {
+        if (m_callbacks.scriptResult)
+            m_callbacks.scriptResult(requestId, resultJson);
+    }
     void closeRequested() override;
     bool authCredentialsRequested(std::wstring host, int32_t port,
         bool isProxy, std::wstring realm, int64_t requestId) override;
@@ -491,6 +496,15 @@ void stopFindInPage(HWND hwnd, bool /*clearSelection*/)
     auto it = temp_browserWindows.find(hwnd);
     if (it == temp_browserWindows.end()) return;
     static_cast<WebKitBrowserWindow*>(it->second.get())->stopFindInPage();
+}
+
+void evaluateJavaScript(HWND hwnd, int32_t requestId, const char* /*script*/)
+{
+    // Not implemented for the WebKit engine yet: report failure so callers
+    // never wait forever.
+    auto it = temp_browserWindows.find(hwnd);
+    if (it == temp_browserWindows.end()) return;
+    static_cast<WebKitBrowserWindow*>(it->second.get())->client().scriptResult(requestId, nullptr);
 }
 
 void requestTabSnapshot(HWND hwnd, int32_t maxPixelWidth)

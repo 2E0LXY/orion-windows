@@ -257,6 +257,11 @@ namespace Orion
             [MarshalAs(UnmanagedType.LPWStr)] string realm,
             long requestId);
 
+        /// <summary>Result of EvaluateJavaScriptWithResult: JSON value, or null on failure.</summary>
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void ScriptResultCallback(int requestId,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string? resultJson);
+
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void DownloadChangedCallback(IntPtr entry);
 
@@ -313,6 +318,7 @@ namespace Orion
             public DevToolsViewChangedCallback? DevToolsViewChanged;
             public CloseRequestedCallback? CloseRequested;
             public AuthCredentialsRequestedCallback? AuthCredentialsRequested;
+            public ScriptResultCallback? ScriptResult;
         }
 
         // ───── Popup (window.open) support ────────────────────────────────────
@@ -1036,6 +1042,12 @@ namespace Orion
         // is (or was just) visible — hidden views can't paint.
         [DllImport(OrionDll)]
         public static extern void RequestTabSnapshot(Win32.HWND hwnd, int maxPixelWidth);
+
+        // Evaluates script in the view's main frame; the JSON-serialised result
+        // arrives via BrowserCallbacks.ScriptResult with the same requestId.
+        [DllImport(OrionDll)]
+        public static extern void EvaluateJavaScriptWithResult(Win32.HWND hwnd, int requestId,
+            [MarshalAs(UnmanagedType.LPUTF8Str)] string script);
 
         // Resolves a media-access request raised via
         // BrowserCallbacks.MediaAccessPermissionRequested. allow grants

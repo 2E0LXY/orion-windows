@@ -268,7 +268,28 @@ namespace Orion
                 else
                     OrionBackend.RespondToAuthCredentials(requestId, 0, null, null);
             },
+            ScriptResult = (requestId, json) =>
+            {
+                if (_pendingEvals.Remove(requestId, out var tcs))
+                    tcs.TrySetResult(json);
+            },
         };
+
+        private readonly System.Collections.Generic.Dictionary<int, System.Threading.Tasks.TaskCompletionSource<string?>> _pendingEvals = [];
+        private static int _nextEvalId;
+
+        /// <summary>Evaluates script in the main frame and returns the JSON-serialised
+        /// result (null on failure or after the timeout). UI thread only.</summary>
+        public async System.Threading.Tasks.Task<string?> EvaluateAsync(string script, int timeoutMs = 8000)
+        {
+            int id = System.Threading.Interlocked.Increment(ref _nextEvalId);
+            var tcs = new System.Threading.Tasks.TaskCompletionSource<string?>();
+            _pendingEvals[id] = tcs;
+            OrionBackend.EvaluateJavaScriptWithResult(Hwnd, id, script);
+            var done = await System.Threading.Tasks.Task.WhenAny(tcs.Task, System.Threading.Tasks.Task.Delay(timeoutMs));
+            if (done != tcs.Task) { _pendingEvals.Remove(id); return null; }
+            return await tcs.Task;
+        }
 
         private void SetDevToolsHwnd(Win32.HWND hwnd)
         {
