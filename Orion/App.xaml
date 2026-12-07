@@ -11,6 +11,24 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="ms-appx:///Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <!--  OrionX shell colours: midnight in dark theme, standard layer fill in light  -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="OrionXShellBrush" Color="#FF0A0F1F" />
+                    <SolidColorBrush x:Key="OrionXToolbarBrush" Color="#FF0E1428" />
+                    <SolidColorBrush x:Key="OrionXShellStrokeBrush" Color="#FF25304D" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <StaticResource x:Key="OrionXShellBrush" ResourceKey="LayerFillColorDefaultBrush" />
+                    <StaticResource x:Key="OrionXToolbarBrush" ResourceKey="LayerFillColorDefaultBrush" />
+                    <StaticResource x:Key="OrionXShellStrokeBrush" ResourceKey="DividerStrokeColorDefaultBrush" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <StaticResource x:Key="OrionXShellBrush" ResourceKey="SystemColorWindowColorBrush" />
+                    <StaticResource x:Key="OrionXToolbarBrush" ResourceKey="SystemColorWindowColorBrush" />
+                    <StaticResource x:Key="OrionXShellStrokeBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
             <x:Double x:Key="TabViewItemMinWidth">28</x:Double>
             <x:Double x:Key="TabViewItemMaxWidth">200</x:Double>
             <Thickness x:Key="TabViewItemHeaderIconMargin">0,0,6,0</Thickness>
