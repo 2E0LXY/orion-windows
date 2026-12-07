@@ -93,6 +93,20 @@ namespace Orion
             // Wire up start page
             StartPageContent.NavigateRequested += (_, url) => NavigateToUrl(url);
             StartPageContent.SearchRequested += (_, query) => NavigateToUrl(MainWindowViewModel.NormalizeUrl(query, ViewModel.GetSearchUrlTemplate()));
+            StartPageContent.ActionRequested += (_, action) =>
+            {
+                switch (action)
+                {
+                    case "home": break;
+                    case "tabs": ToggleTabOverview(); break;
+                    case "bookmarks": LibraryWindow.ShowHistory("Bookmarks", ViewModel.ActiveProfileId); break;
+                    case "history": LibraryWindow.ShowHistory(profileId: ViewModel.ActiveProfileId); break;
+                    case "downloads": OpenDownloadsTab(); break;
+                    case "passwords": OpenSettingsTab("Passwords"); break;
+                    case "settings": OpenSettingsTab(); break;
+                }
+            };
+            StartPageContent.AiRequested += (_, prompt) => _ai?.OpenWithDraft(prompt);
 
             // Initialize profile-dependent settings
             long pid = ViewModel.ActiveProfileId;
