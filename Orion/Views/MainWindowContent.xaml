@@ -295,6 +295,28 @@
             BorderThickness="0,0,0,1"
             ColumnSpacing="4"
             Visibility="{x:Bind ViewModel.TitleBarVisibility, Mode=OneWay}">
+<Grid.Resources><ResourceDictionary><ResourceDictionary.ThemeDictionaries><ResourceDictionary x:Key="Dark">
+<SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FF253453"/>
+<SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#FF151B36"/>
+<LinearGradientBrush x:Key="ButtonBorderBrushPointerOver" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="ButtonBorderBrushPressed" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#2588C9" Offset="0"/><GradientStop Color="#7650C7" Offset="1"/></LinearGradientBrush>
+<SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFF2F5FF"/>
+<SolidColorBrush x:Key="ButtonForegroundPressed" Color="#FFD4DBFA"/>
+<SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#FF151923"/>
+<SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#FF303647"/>
+<SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#FF697387"/>
+</ResourceDictionary><ResourceDictionary x:Key="Light">
+<SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FFE5EDFF"/>
+<SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#FFD3DDF8"/>
+<LinearGradientBrush x:Key="ButtonBorderBrushPointerOver" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="ButtonBorderBrushPressed" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#2588C9" Offset="0"/><GradientStop Color="#7650C7" Offset="1"/></LinearGradientBrush>
+<SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FF172442"/>
+<SolidColorBrush x:Key="ButtonForegroundPressed" Color="#FF253452"/>
+<SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#FFE9ECF1"/>
+<SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#FFD0D5DE"/>
+<SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#FF8B94A5"/>
+</ResourceDictionary></ResourceDictionary.ThemeDictionaries></ResourceDictionary></Grid.Resources>
+
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -309,7 +331,7 @@
                         Margin="0,0,4,0"
                         Command="{x:Bind ViewModel.ActiveTabViewModel.GoBackCommand, Mode=OneWay}"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Back" ToolTipService.ToolTip="Back" CornerRadius="10" ><Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M20,12 L4,12 M11,5 L4,12 L11,19" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox></Button>
+                        AutomationProperties.Name="Back" ToolTipService.ToolTip="Back" CornerRadius="10"  BorderThickness="1" BorderBrush="#40536D91"><Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M20,12 L4,12 M11,5 L4,12 L11,19" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox></Button>
 
                     <!--  Forward Button  -->
                     <Button
@@ -319,11 +341,11 @@
                         Margin="0,0,0,0"
                         Command="{x:Bind ViewModel.ActiveTabViewModel.GoForwardCommand, Mode=OneWay}"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Forward" ToolTipService.ToolTip="Forward" CornerRadius="10" ><Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M4,12 L20,12 M13,5 L20,12 L13,19" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox></Button>
+                        AutomationProperties.Name="Forward" ToolTipService.ToolTip="Forward" CornerRadius="10"  BorderThickness="1" BorderBrush="#40536D91"><Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M4,12 L20,12 M13,5 L20,12 L13,19" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox></Button>
                     <!-- Home uses the existing Orion start-page navigation. -->
                     <Button x:Name="HomeToolbarButton" Width="36" Height="36" Margin="4,0,0,0"
                         Click="HomeToolbarButton_Click" AutomationProperties.Name="Home"
-                        ToolTipService.ToolTip="Home (Ctrl+Shift+H)" CornerRadius="10">
+                        ToolTipService.ToolTip="Home (Ctrl+Shift+H)" CornerRadius="10" BorderThickness="1" BorderBrush="#40536D91">
                         <Button.KeyboardAccelerators>
                             <KeyboardAccelerator Key="H" Modifiers="Control,Shift" />
                         </Button.KeyboardAccelerators>
@@ -345,8 +367,8 @@
                         Height="36"
                         Margin="0,0,4,0"
                         Background="Transparent"
-                        BorderThickness="0"
-                        AutomationProperties.Name="Website settings" ToolTipService.ToolTip="Website settings">
+                        BorderThickness="1"
+                        AutomationProperties.Name="Website settings" ToolTipService.ToolTip="Website settings" BorderBrush="#40536D91">
                         <Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M12,2 L4,5 L4,12 Q4,18 12,22 Q20,18 20,12 L20,5 Z M8,12 L11,15 L16,9" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox>
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -494,10 +516,10 @@
                                 Height="36"
                                 Padding="0"
                                 Background="Transparent"
-                                BorderThickness="0"
+                                BorderThickness="1"
                                 Click="RefreshButton_Click"
                                 IsEnabled="{x:Bind ViewModel.ActiveTabViewModel.HasNativeWebView, Mode=OneWay}"
-                                AutomationProperties.Name="Refresh" ToolTipService.ToolTip="Refresh" CornerRadius="10">
+                                AutomationProperties.Name="Refresh" ToolTipService.ToolTip="Refresh" CornerRadius="10" BorderBrush="#40536D91">
                                 <Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M20,7 L20,12 L15,12 M20,12 A8,8 0 1 0 17.7,17.7" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox>
                             </Button>
                         </Grid>
@@ -511,11 +533,11 @@
                             Width="36"
                             Height="36"
                             Background="Transparent"
-                            BorderThickness="0"
+                            BorderThickness="1"
                             Click="BookmarkButton_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            AutomationProperties.Name="Bookmark this page" ToolTipService.ToolTip="Bookmark this page" CornerRadius="10">
+                            AutomationProperties.Name="Bookmark this page" ToolTipService.ToolTip="Bookmark this page" CornerRadius="10" BorderBrush="#40536D91">
                             <Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M12,3 L14.8,8.7 L21,9.6 L16.5,14 L17.6,20.2 L12,17.2 L6.4,20.2 L7.5,14 L3,9.6 L9.2,8.7 Z" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox>
                         </Button>
 
@@ -525,11 +547,11 @@
                             Width="36"
                             Height="36"
                             Background="Transparent"
-                            BorderThickness="0"
+                            BorderThickness="1"
                             Click="NewTab_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            AutomationProperties.Name="New tab" ToolTipService.ToolTip="New tab" CornerRadius="10">
+                            AutomationProperties.Name="New tab" ToolTipService.ToolTip="New tab" CornerRadius="10" BorderBrush="#40536D91">
                             <Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M4,4 L20,4 L20,20 L4,20 Z M12,8 L12,16 M8,12 L16,12" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox>
                         </Button>
 
@@ -539,11 +561,11 @@
                             Width="36"
                             Height="36"
                             Background="Transparent"
-                            BorderThickness="0"
+                            BorderThickness="1"
                             Click="SidebarHistory_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            AutomationProperties.Name="History" ToolTipService.ToolTip="History" CornerRadius="10">
+                            AutomationProperties.Name="History" ToolTipService.ToolTip="History" CornerRadius="10" BorderBrush="#40536D91">
                             <Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M3,12 A9,9 0 1 1 6,18.7 M3,5 L3,12 L10,12 M12,7 L12,12 L16,14" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox>
                         </Button>
                     </StackPanel>
@@ -597,7 +619,7 @@
                         Margin="8,0,4,0"
                         Click="DownloadsButton_Click"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Downloads" ToolTipService.ToolTip="Downloads" CornerRadius="10">
+                        AutomationProperties.Name="Downloads" ToolTipService.ToolTip="Downloads" CornerRadius="10" BorderThickness="1" BorderBrush="#40536D91">
                         <Grid>
                             <FontIcon
                                 x:Name="DownloadsIcon"
@@ -624,7 +646,7 @@
                         Margin="0,0,4,0"
                         Click="AiToolbarButton_Click"
                         AutomationProperties.Name="Orion AI assistant"
-                        ToolTipService.ToolTip="Orion AI assistant (Ctrl+Shift+A)" CornerRadius="10">
+                        ToolTipService.ToolTip="Orion AI assistant (Ctrl+Shift+A)" CornerRadius="10" BorderThickness="1" BorderBrush="#40536D91">
                         <Button.KeyboardAccelerators>
                             <KeyboardAccelerator Key="A" Modifiers="Control,Shift" />
                         </Button.KeyboardAccelerators>
@@ -639,7 +661,7 @@
                         Margin="0,0,4,0"
                         Click="ExtensionsButton_Click"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Extensions" ToolTipService.ToolTip="Extensions" CornerRadius="10">
+                        AutomationProperties.Name="Extensions" ToolTipService.ToolTip="Extensions" CornerRadius="10" BorderThickness="1" BorderBrush="#40536D91">
                         <Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M4,4 L10,4 L10,3 A2,2 0 0 1 14,3 L14,4 L20,4 L20,10 L21,10 A2,2 0 0 1 21,14 L20,14 L20,20 L14,20 L14,19 A2,2 0 0 0 10,19 L10,20 L4,20 L4,14 L5,14 A2,2 0 0 0 5,10 L4,10 Z" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox>
                     </Button>
 
@@ -651,7 +673,7 @@
                         Margin="0,0,4,0"
                         Click="TabOverviewButton_Click"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Tab overview" ToolTipService.ToolTip="Tab overview" CornerRadius="10">
+                        AutomationProperties.Name="Tab overview" ToolTipService.ToolTip="Tab overview" CornerRadius="10" BorderThickness="1" BorderBrush="#40536D91">
                         <Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M8,3 L20,3 L20,16 M4,7 L16,7 L16,21 L4,21 Z" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox>
                     </Button>
 
@@ -662,7 +684,7 @@
                         Height="36"
                         Margin="0,0,0,0"
                         FontFamily="Segoe MDL2 Assets"
-                        AutomationProperties.Name="Menu" ToolTipService.ToolTip="Menu" CornerRadius="10">
+                        AutomationProperties.Name="Menu" ToolTipService.ToolTip="Menu" CornerRadius="10" BorderThickness="1" BorderBrush="#40536D91">
                         <Viewbox Width="19" Height="19" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw"><Canvas Width="24" Height="24"><Path Data="M4,6 L20,6 M4,12 L20,12 M4,18 L20,18" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"><Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#C5DBFF" Offset="0.55"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Path.Stroke></Path></Canvas></Viewbox>
                     </Button>
                 </StackPanel>
