@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="orion-accent" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#55C8FF"/><stop offset="55%" stop-color="#C5DBFF"/><stop offset="100%" stop-color="#A45EFF"/></linearGradient></defs>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="forward" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5 M20 12a8 8 0 1 0-2.3 5.7" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="print" viewBox="0 0 24 24"><path d="M7 8V3h10v5 M7 17H3V9h18v8h-4 M7 14h10v7H7z M17 11h1" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="bookmark" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5 M4 16v5h16v-5" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 3 6.7 M3 5v7h7 M12 7v5l4 2" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="tabs" viewBox="0 0 24 24"><path d="M8 3h12v13 M4 7h12v14H4z" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="ai" viewBox="0 0 24 24"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="privacy" viewBox="0 0 24 24"><path d="M12 2 4 5v7c0 5 4 8 8 10 4-2 8-5 8-10V5z m-4 10 3 3 5-6" fill="none" stroke="url(#orion-accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
