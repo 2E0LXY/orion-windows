@@ -26,6 +26,38 @@ namespace Orion
             var query = HomeSearchBox.Text.Trim();
             if (query.Length > 0) SearchRequested?.Invoke(this, query);
         }
+        private bool _aiDismissed;
+        private void Home_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (HomeAiPanel != null)
+                HomeAiPanel.Visibility = !_aiDismissed && e.NewSize.Width >= 1080 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        private void HideAi_Click(object sender, RoutedEventArgs e)
+        {
+            _aiDismissed = true;
+            HomeAiPanel.Visibility = Visibility.Collapsed;
+        }
+        private void HomeAction_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { Tag: string action }) ActionRequested?.Invoke(this, action);
+        }
+        private void AiPrompt_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { Tag: string prompt })
+            {
+                HomeAiPrompt.Text = prompt + ": ";
+                HomeAiPrompt.Focus(FocusState.Programmatic);
+                HomeAiPrompt.SelectionStart = HomeAiPrompt.Text.Length;
+            }
+        }
+        private void AiPrompt_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; OpenAi_Click(sender, e); }
+        }
+        private void OpenAi_Click(object sender, RoutedEventArgs e)
+            => AiRequested?.Invoke(this, HomeAiPrompt.Text.Trim());
+        public event System.EventHandler<string>? ActionRequested;
+        public event System.EventHandler<string>? AiRequested;
         public event System.EventHandler<string>? SearchRequested;
         public event System.EventHandler<string>? NavigateRequested;
     }
