@@ -218,6 +218,22 @@ namespace Orion.Ai
             OpenPanel();
         }
 
+        public async void OpenWithDraft(string prompt)
+        {
+            if (IsPrivateWindow()) return;
+            if (!_settings.Verified(_settings.Provider))
+            {
+                await ShowSettingsAsync();
+                return;
+            }
+            OpenPanel();
+            if (!_assistant.Running && !string.IsNullOrWhiteSpace(prompt))
+            {
+                _input.Text = prompt;
+                _input.SelectionStart = _input.Text.Length;
+            }
+        }
+
         private void OpenPanel()
         {
             if (IsPrivateWindow()) return;
