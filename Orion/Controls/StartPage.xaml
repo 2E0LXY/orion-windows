@@ -1,75 +1,39 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
-<UserControl
-    x:Class="Orion.StartPage"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    mc:Ignorable="d">
-
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <StackPanel
-            MaxWidth="500"
-            Margin="50,20,50,20"
-            HorizontalAlignment="Center"
-            Spacing="15">
-
-            <!--  Favorites  -->
-            <TextBlock
-                FontSize="16"
-                FontWeight="SemiBold"
-                Text="Favorites" />
-
-            <StackPanel Orientation="Horizontal" Spacing="15">
-                <Button
-                    Width="110"
-                    Height="110"
-                    Padding="0"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Click="Favorite_Click"
-                    CornerRadius="8"
-                    Tag="https://orionfeedback.org/">
-                    <StackPanel HorizontalAlignment="Center" Spacing="4">
-                        <FontIcon
-                            HorizontalAlignment="Center"
-                            FontSize="32"
-                            Glyph="&#xE774;" />
-                        <TextBlock
-                            HorizontalAlignment="Center"
-                            MaxLines="2"
-                            Text="Orion Feedback"
-                            TextAlignment="Center"
-                            TextTrimming="CharacterEllipsis"
-                            TextWrapping="Wrap" />
-                    </StackPanel>
-                </Button>
-
-                <Button
-                    Width="110"
-                    Height="110"
-                    Padding="0"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    Click="Favorite_Click"
-                    CornerRadius="8"
-                    Tag="https://help.kagi.com/orion/">
-                    <StackPanel HorizontalAlignment="Center" Spacing="4">
-                        <FontIcon
-                            HorizontalAlignment="Center"
-                            FontSize="32"
-                            Glyph="&#xE736;" />
-                        <TextBlock
-                            HorizontalAlignment="Center"
-                            MaxLines="2"
-                            Text="Orion User Guide"
-                            TextAlignment="Center"
-                            TextTrimming="CharacterEllipsis"
-                            TextWrapping="Wrap" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-
-        </StackPanel>
-    </ScrollViewer>
-</UserControl>
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="Orion.StartPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" RequestedTheme="Dark">
+<UserControl.Resources>
+<Style x:Key="ShortcutTile" TargetType="Button">
+<Setter Property="Width" Value="100"/><Setter Property="Height" Value="96"/><Setter Property="CornerRadius" Value="18"/><Setter Property="Background" Value="#D522273D"/><Setter Property="BorderBrush" Value="#75819B"/><Setter Property="Foreground" Value="#F2F5FF"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+</Style>
+</UserControl.Resources>
+<Grid>
+<Grid.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#080D1B" Offset="0"/><GradientStop Color="#19264D" Offset="0.50"/><GradientStop Color="#37234D" Offset="0.78"/><GradientStop Color="#080D1B" Offset="1"/></LinearGradientBrush></Grid.Background>
+<ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+<StackPanel MaxWidth="980" Margin="28,44,28,36" Spacing="24" HorizontalAlignment="Stretch">
+<Image Source="ms-appx:///Assets/orion-logo.png" Width="130" Height="130" Stretch="Uniform" AutomationProperties.Name="OrionX"/>
+<TextBlock Text="OrionX Browser" FontSize="52" FontWeight="SemiBold" Foreground="#F2F5FF" TextAlignment="Center" TextWrapping="Wrap"/>
+<TextBlock Text="Private  ·  Secure  ·  AI Powered" FontSize="21" Foreground="#B7C2D7" TextAlignment="Center" TextWrapping="Wrap"/>
+<Border CornerRadius="38" BorderThickness="2" Padding="14,7" Background="#E5151C31">
+<Border.BorderBrush><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Border.BorderBrush>
+<Grid ColumnSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+<FontIcon Glyph="&#xE721;" FontSize="24" Foreground="#F2F5FF"/>
+<TextBox x:Name="HomeSearchBox" Grid.Column="1" PlaceholderText="Search the web or enter an address..." AutomationProperties.Name="Search the web or enter an address" KeyDown="HomeSearch_KeyDown" FontSize="17" Background="Transparent" BorderThickness="0" VerticalAlignment="Center"/>
+<Button Grid.Column="2" Click="HomeSearch_Click" Content="Search" CornerRadius="24" Padding="20,10" Background="#43378B" Foreground="#FFFFFF"/>
+</Grid></Border>
+<ItemsControl><ItemsControl.ItemsPanel><ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" HorizontalAlignment="Center" ItemWidth="116" ItemHeight="110"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+<Button Style="{StaticResource ShortcutTile}" Tag="https://www.youtube.com/" Click="Favorite_Click" AutomationProperties.Name="YouTube"><StackPanel Spacing="10"><FontIcon Glyph="&#xE768;" FontSize="32" Foreground="#F04455"/><TextBlock Text="YouTube" HorizontalAlignment="Center"/></StackPanel></Button>
+<Button Style="{StaticResource ShortcutTile}" Tag="https://mail.google.com/" Click="Favorite_Click" AutomationProperties.Name="Gmail"><StackPanel Spacing="10"><FontIcon Glyph="&#xE715;" FontSize="32" Foreground="#FFAA79"/><TextBlock Text="Gmail" HorizontalAlignment="Center"/></StackPanel></Button>
+<Button Style="{StaticResource ShortcutTile}" Tag="https://maps.google.com/" Click="Favorite_Click" AutomationProperties.Name="Maps"><StackPanel Spacing="10"><FontIcon Glyph="&#xE707;" FontSize="32" Foreground="#55DC91"/><TextBlock Text="Maps" HorizontalAlignment="Center"/></StackPanel></Button>
+<Button Style="{StaticResource ShortcutTile}" Tag="https://www.bbc.co.uk/" Click="Favorite_Click" AutomationProperties.Name="BBC"><StackPanel Spacing="10"><FontIcon Glyph="&#xE8A1;" FontSize="32" Foreground="#F2F5FF"/><TextBlock Text="BBC" HorizontalAlignment="Center"/></StackPanel></Button>
+<Button Style="{StaticResource ShortcutTile}" Tag="https://www.amazon.co.uk/" Click="Favorite_Click" AutomationProperties.Name="Amazon"><StackPanel Spacing="10"><FontIcon Glyph="&#xE7BF;" FontSize="32" Foreground="#FFBD67"/><TextBlock Text="Amazon" HorizontalAlignment="Center"/></StackPanel></Button>
+<Button Style="{StaticResource ShortcutTile}" Click="Favorite_Click" Tag="https://help.kagi.com/orion/" AutomationProperties.Name="Orion help"><StackPanel Spacing="10"><FontIcon Glyph="&#xE897;" FontSize="32"/><TextBlock Text="Help"/></StackPanel></Button>
+</ItemsControl>
+<Border Background="#D5151C31" BorderBrush="#657599" BorderThickness="1" CornerRadius="26" Padding="18">
+<ItemsControl><ItemsControl.ItemsPanel><ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" HorizontalAlignment="Center" ItemWidth="130" ItemHeight="76"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><StackPanel HorizontalAlignment="Center" Spacing="8"><FontIcon Glyph="&#xE83F;" FontSize="25" Foreground="#9DB9FF"/><TextBlock Text="Ad &amp; tracker blocking" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="112"/></StackPanel>
+<StackPanel HorizontalAlignment="Center" Spacing="8"><FontIcon Glyph="&#xE72E;" FontSize="25" Foreground="#9DB9FF"/><TextBlock Text="Incognito mode" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="112"/></StackPanel>
+<StackPanel HorizontalAlignment="Center" Spacing="8"><FontIcon Glyph="&#xE774;" FontSize="25" Foreground="#9DB9FF"/><TextBlock Text="Custom DNS" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="112"/></StackPanel>
+<StackPanel HorizontalAlignment="Center" Spacing="8"><FontIcon Glyph="&#xE896;" FontSize="25" Foreground="#9DB9FF"/><TextBlock Text="Multi-thread downloads" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="112"/></StackPanel>
+<StackPanel HorizontalAlignment="Center" Spacing="8"><FontIcon Glyph="&#xE895;" FontSize="25" Foreground="#9DB9FF"/><TextBlock Text="Sync (opt-in)" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="112"/></StackPanel>
+<StackPanel HorizontalAlignment="Center" Spacing="8"><FontIcon Glyph="&#xE99A;" FontSize="25" Foreground="#9DB9FF"/><TextBlock Text="AI assistant" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="112"/></StackPanel></ItemsControl>
+</Border>
+<TextBlock Text="Feature overview · availability depends on browser engine and settings." FontSize="13" Foreground="#B7C2D7" TextAlignment="Center" TextWrapping="Wrap"/>
+</StackPanel></ScrollViewer></Grid></UserControl>
