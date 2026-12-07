@@ -92,6 +92,7 @@ namespace Orion
 
             // Wire up start page
             StartPageContent.NavigateRequested += (_, url) => NavigateToUrl(url);
+            StartPageContent.SearchRequested += (_, query) => NavigateToUrl(MainWindowViewModel.NormalizeUrl(query, ViewModel.GetSearchUrlTemplate()));
 
             // Initialize profile-dependent settings
             long pid = ViewModel.ActiveProfileId;
