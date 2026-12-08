@@ -313,7 +313,8 @@ namespace Orion.Ai
             if (_cardHeight <= 0) _cardHeight = Math.Max(160, rowH * 0.38);
             double ch = card ? Math.Min(_cardHeight, Math.Max(120, rowH - 140)) : 0;
             _card.Height = ch;
-            _card.Margin = new Thickness(8, 8, side ? SidebarWidth + 16 : 8, 0);
+            double rail = (_content.FindName("OrionXRail") as FrameworkElement)?.ActualWidth ?? 0;
+            _card.Margin = new Thickness(rail + 8, 8, side ? SidebarWidth + 16 : 8, 0);
             if (area != null)
                 area.Margin = new Thickness(0, card ? ch + 16 : 0, side ? SidebarWidth + 16 : 0, 0);
         }

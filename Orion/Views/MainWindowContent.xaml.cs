@@ -107,6 +107,8 @@ namespace Orion
                 }
             };
             StartPageContent.AiRequested += (_, prompt) => _ai?.Ask(prompt);
+            // The window-level rail replaces the start page's own rail.
+            StartPageContent.HideOwnRail();
 
             // Initialize profile-dependent settings
             long pid = ViewModel.ActiveProfileId;
@@ -141,11 +143,12 @@ namespace Orion
             ExtensionsChanged.Changed += RefreshExtensionToolbarItems;
 
             InitializeDownloadTracking();
+            InitRail();
         }
 
         private void HomeToolbarButton_Click(object sender, RoutedEventArgs e)
         {
-            NavigateToUrl("about:blank");
+            NavigateToUrl(BrowserTab.StartPageUrl);
         }
 
         private void AiToolbarButton_Click(object sender, RoutedEventArgs e) => _ai?.Toggle();

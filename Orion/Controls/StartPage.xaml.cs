@@ -72,6 +72,12 @@ namespace Orion
             if (HomeAiPanel != null)
                 HomeAiPanel.Visibility = !_aiDismissed && !_aiSuppressed && _lastWidth >= 1080 ? Visibility.Visible : Visibility.Collapsed;
         }
+        public void HideOwnRail()
+        {
+            HomeRail.Visibility = Visibility.Collapsed;
+            HomeRailColumn.Width = new GridLength(0);
+        }
+
         public void SuppressAiPanel(bool suppressed)
         {
             _aiSuppressed = suppressed;

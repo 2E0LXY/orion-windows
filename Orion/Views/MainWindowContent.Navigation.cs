@@ -24,9 +24,14 @@ namespace Orion
         /// Shows the active tab's content without re-navigating. Used on tab switch
         /// to avoid redundant LoadUrl calls that trigger favicon re-downloads.
         /// </summary>
+        /// <summary>Reference design: the start page has its own search pill and no navigation toolbar.</summary>
+        private void SyncNavToolbar(string url) =>
+            NavToolbar.MaxHeight = BrowserTab.IsStartPageUrl(url) ? 0 : double.PositiveInfinity;
+
         private void ShowActiveTab(BrowserTab tab)
         {
             string url = tab.Url;
+            SyncNavToolbar(url);
             AddressBarTextBox.Text = BrowserTab.AddressBarTextForUrl(url);
 
             if (url.StartsWith("orion://"))
@@ -58,6 +63,7 @@ namespace Orion
         /// </summary>
         internal void NavigateToUrl(string url)
         {
+            SyncNavToolbar(url);
             AddressBarTextBox.Text = BrowserTab.AddressBarTextForUrl(url);
 
             BrowserTab? activeTab = ViewModel.ActiveTab;

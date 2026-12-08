@@ -11,6 +11,16 @@
     mc:Ignorable="d">
 
     <UserControl.Resources>
+        <Style x:Key="OrionXRailButton" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="MinHeight" Value="72" />
+            <Setter Property="Padding" Value="4,8" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
         <!--  Profile Color/Emoji Picker Style (menu item with horizontal color circles)  -->
         <Style x:Key="ProfileColorPickerStyle" TargetType="MenuFlyoutItem">
             <Setter Property="Template">
@@ -264,11 +274,19 @@
                 Margin="8,4,8,0"
                 CanDragTabs="True"
                 CanReorderTabs="True"
-                IsAddTabButtonVisible="False"
+                IsAddTabButtonVisible="True"
+                AddTabButtonClick="HorizontalTabStrip_AddTabButtonClick"
                 SelectionChanged="TabStrip_SelectionChanged"
                 TabCloseRequested="TabStrip_TabCloseRequested"
                 TabItemsSource="{x:Bind ViewModel.FlattenedActiveGroupTabs, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.HorizontalTabsVisibility, Mode=OneWay}">
+                <TabView.Resources>
+                    <!--  OrionX: lavender-outlined active tab on the midnight shell  -->
+                    <SolidColorBrush x:Key="TabViewItemHeaderBackgroundSelected" Color="#FF151B3A" />
+                    <SolidColorBrush x:Key="TabViewItemHeaderBackgroundPointerOver" Color="#FF121833" />
+                    <SolidColorBrush x:Key="TabViewSelectedItemBorderBrush" Color="#FF9C8CFF" />
+                    <Thickness x:Key="TabViewSelectedItemBorderThickness">1.5,1.5,1.5,0</Thickness>
+                </TabView.Resources>
                 <TabView.TabItemTemplate>
                     <DataTemplate x:DataType="models:BrowserTab">
                         <controls:OrionTabViewItem
@@ -696,575 +714,604 @@
             </Border>
         </Grid>
 
-        <SplitView
-            x:Name="SidebarSplitView"
-            Grid.Row="2"
-            DisplayMode="Inline"
-            IsPaneOpen="{x:Bind ViewModel.ShowSidebar, Mode=TwoWay}"
-            OpenPaneLength="280"
-            PaneClosed="SplitView_PaneClosed"
-            PaneOpened="SplitView_PaneOpened"
-            PanePlacement="Left">
-            <SplitView.Content>
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <!--  Horizontal Tab Bar (when enabled)  -->
-                        <RowDefinition Height="Auto" />
-                        <!--  Bookmark Bar  -->
-                        <RowDefinition Height="Auto" />
-                        <!--  Content Area  -->
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
+        <!--  OrionX persistent left rail (reference design): Home, Tabs, Bookmarks, History, Downloads, Passwords, Settings  -->
+        <Grid x:Name="ContentRow" Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border
+                x:Name="OrionXRail"
+                Grid.Column="0"
+                Width="96"
+                Padding="8,10,8,10"
+                Background="{ThemeResource OrionXShellBrush}"
+                BorderBrush="{ThemeResource OrionXShellStrokeBrush}"
+                BorderThickness="0,0,1,0"
+                Visibility="{x:Bind ViewModel.TitleBarVisibility, Mode=OneWay}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="6">
+                        <Button x:Name="RailHome" Style="{StaticResource OrionXRailButton}" Tag="home" Click="Rail_Click" AutomationProperties.Name="Home"><StackPanel Spacing="4"><FontIcon Glyph="&#xE80F;" FontSize="24" /><TextBlock Text="Home" FontSize="12" HorizontalAlignment="Center" /></StackPanel></Button>
+                        <Button x:Name="RailTabs" Style="{StaticResource OrionXRailButton}" Tag="tabs" Click="Rail_Click" AutomationProperties.Name="Tabs"><Grid><StackPanel Spacing="4"><FontIcon Glyph="&#xE8F4;" FontSize="24" /><TextBlock Text="Tabs" FontSize="12" HorizontalAlignment="Center" /></StackPanel><Border x:Name="RailTabCountBadge" MinWidth="20" Height="20" Padding="5,0" Margin="0,-6,-10,0" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="10" Background="#FF4F5BE8"><TextBlock x:Name="RailTabCount" FontSize="11" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Text="1" /></Border></Grid></Button>
+                        <Button x:Name="RailBookmarks" Style="{StaticResource OrionXRailButton}" Tag="bookmarks" Click="Rail_Click" AutomationProperties.Name="Bookmarks"><StackPanel Spacing="4"><FontIcon Glyph="&#xE734;" FontSize="24" /><TextBlock Text="Bookmarks" FontSize="12" HorizontalAlignment="Center" /></StackPanel></Button>
+                        <Button x:Name="RailHistory" Style="{StaticResource OrionXRailButton}" Tag="history" Click="Rail_Click" AutomationProperties.Name="History"><StackPanel Spacing="4"><FontIcon Glyph="&#xE81C;" FontSize="24" /><TextBlock Text="History" FontSize="12" HorizontalAlignment="Center" /></StackPanel></Button>
+                        <Button x:Name="RailDownloads" Style="{StaticResource OrionXRailButton}" Tag="downloads" Click="Rail_Click" AutomationProperties.Name="Downloads"><Grid><StackPanel Spacing="4"><FontIcon Glyph="&#xE896;" FontSize="24" /><TextBlock Text="Downloads" FontSize="12" HorizontalAlignment="Center" /></StackPanel><Ellipse x:Name="RailDownloadsDot" Width="9" Height="9" Margin="0,-2,-6,0" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="#FF2FD36B" Visibility="Collapsed" /></Grid></Button>
+                        <Button x:Name="RailPasswords" Style="{StaticResource OrionXRailButton}" Tag="passwords" Click="Rail_Click" AutomationProperties.Name="Passwords"><StackPanel Spacing="4"><FontIcon Glyph="&#xE8D7;" FontSize="24" /><TextBlock Text="Passwords" FontSize="12" HorizontalAlignment="Center" /></StackPanel></Button>
+                        <Button x:Name="RailSettings" Style="{StaticResource OrionXRailButton}" Tag="settings" Click="Rail_Click" AutomationProperties.Name="Settings"><StackPanel Spacing="4"><FontIcon Glyph="&#xE713;" FontSize="24" /><TextBlock Text="Settings" FontSize="12" HorizontalAlignment="Center" /></StackPanel></Button>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
 
-
-                    <!--  Bookmark Bar  -->
-                    <Border
-                        Grid.Row="1"
-                        Padding="8,2"
-                        Background="{ThemeResource LayerFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                        BorderThickness="0,0,0,1"
-                        Visibility="{x:Bind ViewModel.BookmarkBarVisibility, Mode=OneWay}">
-                        <ScrollViewer
-                            HorizontalScrollBarVisibility="Hidden"
-                            HorizontalScrollMode="Auto"
-                            VerticalScrollBarVisibility="Disabled">
-                            <StackPanel
-                                x:Name="BookmarkBarPanel"
-                                Orientation="Horizontal"
-                                Spacing="2" />
-                        </ScrollViewer>
-                    </Border>
-
-                    <!--
-                        Content Area: the page and its overlays share cell (0,0);
-                        the DevTools pane docks into the trailing row or column.
-                    -->
-                    <Grid
-                        x:Name="ContentAreaGrid"
-                        Grid.Row="2"
-                        Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+            <SplitView
+                x:Name="SidebarSplitView"
+                Grid.Column="1"
+                DisplayMode="Inline"
+                IsPaneOpen="{x:Bind ViewModel.ShowSidebar, Mode=TwoWay}"
+                OpenPaneLength="280"
+                PaneClosed="SplitView_PaneClosed"
+                PaneOpened="SplitView_PaneOpened"
+                PanePlacement="Left">
+                <SplitView.Content>
+                    <Grid>
                         <Grid.RowDefinitions>
+                            <!--  Horizontal Tab Bar (when enabled)  -->
+                            <RowDefinition Height="Auto" />
+                            <!--  Bookmark Bar  -->
+                            <RowDefinition Height="Auto" />
+                            <!--  Content Area  -->
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+
+                        <!--  Bookmark Bar  -->
+                        <Border
+                            Grid.Row="1"
+                            Padding="8,2"
+                            Background="{ThemeResource LayerFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="0,0,0,1"
+                            Visibility="{x:Bind ViewModel.BookmarkBarVisibility, Mode=OneWay}">
+                            <ScrollViewer
+                                HorizontalScrollBarVisibility="Hidden"
+                                HorizontalScrollMode="Auto"
+                                VerticalScrollBarVisibility="Disabled">
+                                <StackPanel
+                                    x:Name="BookmarkBarPanel"
+                                    Orientation="Horizontal"
+                                    Spacing="2" />
+                            </ScrollViewer>
+                        </Border>
+
+                        <!--
+                            Content Area: the page and its overlays share cell (0,0);
+                            the DevTools pane docks into the trailing row or column.
+                        -->
+                        <Grid
+                            x:Name="ContentAreaGrid"
+                            Grid.Row="2"
+                            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <!--  Placeholder image shown before WebKit loads  -->
+                            <Image
+                                x:Name="HeroImage"
+                                VerticalAlignment="Center"
+                                Source="Assets/Background.png"
+                                Stretch="UniformToFill" />
+
+                            <!--  HWND host for WebKit view  -->
+                            <controls:HwndHostPanel x:Name="WebViewHost" />
+
+                            <!--  Autofill credential picker  -->
+                            <controls:AutofillPopup x:Name="AutofillPicker" />
+
+                            <!--  Media-capture consent prompt (anchors below the toolbar)  -->
+                            <controls:PermissionPrompt x:Name="PermissionPromptControl" />
+
+                            <!--  Find-in-page card (floats top-right over the web view)  -->
+                            <controls:FindBar x:Name="FindBar" />
+
+                            <!--  Internal page: Settings  -->
+                            <controls:SettingsPage x:Name="SettingsPageContent" Visibility="Collapsed" />
+
+                            <!--  Internal page: Downloads  -->
+                            <controls:DownloadsPage x:Name="DownloadsPageContent" Visibility="Collapsed" />
+
+                            <!--  Internal page: Start Page  -->
+                            <controls:StartPage x:Name="StartPageContent" Visibility="Collapsed" />
+
+                            <!--
+                                Tab overview (popup thumbnail grid; renders above
+                                the web HWND, so the host element stays visible
+                                but empty — it only sizes the popup's scrim)
+                            -->
+                            <controls:TabOverview x:Name="TabOverviewContent" />
+
+                            <!--  Loading Indicator  -->
+                            <ProgressBar
+                                x:Name="LoadingProgressBar"
+                                VerticalAlignment="Top"
+                                IsIndeterminate="True"
+                                Visibility="Collapsed" />
+
+                            <!--  Crash overlay + banner (Popup renders above native HWNDs)  -->
+                            <primitives:Popup
+                                x:Name="CrashBannerPopup"
+                                IsLightDismissEnabled="False"
+                                IsOpen="{x:Bind ViewModel.ActiveTab.IsCrashed, Mode=OneWay}"
+                                ShouldConstrainToRootBounds="False"
+                                VerticalOffset="-1">
+                                <Grid x:Name="CrashOverlay" Background="#C0300000">
+                                    <InfoBar
+                                        x:Name="CrashBanner"
+                                        Title="The process for this web page crashed or was terminated."
+                                        VerticalAlignment="Top"
+                                        IsClosable="False"
+                                        IsOpen="True"
+                                        Message="To continue, try reloading the page or open a different website."
+                                        Severity="Error">
+                                        <InfoBar.ActionButton>
+                                            <Button Command="{x:Bind ViewModel.ActiveTabViewModel.ReloadCommand, Mode=OneWay}" Content="Reload" />
+                                        </InfoBar.ActionButton>
+                                    </InfoBar>
+                                </Grid>
+                            </primitives:Popup>
+
+                            <!--  DevTools frontend of the active tab (engine HWND)  -->
+                            <controls:DevToolsPane x:Name="DevToolsPane" />
+
+                            <!--
+                                Pop-up blocked banner ("Block and Notify" mode;
+                                Popup renders above the web HWND). Shown/positioned
+                                by MainWindowContent.PopupBlocked.cs, auto-dismisses.
+                            -->
+                            <primitives:Popup
+                                x:Name="PopupBlockedBanner"
+                                IsLightDismissEnabled="False"
+                                ShouldConstrainToRootBounds="False">
+                                <!--
+                                    Opaque base behind the InfoBar: a popup outside
+                                    the root bounds has no backdrop, so the theme's
+                                    translucent InfoBar background would composite
+                                    against the page underneath and wash out.
+                                -->
+                                <Border
+                                    Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                                    BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <InfoBar
+                                        x:Name="PopupBlockedInfoBar"
+                                        Title="Pop-up blocked"
+                                        MaxWidth="420"
+                                        Closed="PopupBlockedInfoBar_Closed"
+                                        IsClosable="True"
+                                        IsOpen="True"
+                                        Severity="Informational">
+                                        <InfoBar.ActionButton>
+                                            <Button
+                                                x:Name="PopupBlockedOpenButton"
+                                                Click="PopupBlockedOpen_Click"
+                                                Content="Open" />
+                                        </InfoBar.ActionButton>
+                                    </InfoBar>
+                                </Border>
+                            </primitives:Popup>
+                        </Grid>
+
+                    </Grid>
+                </SplitView.Content>
+
+                <SplitView.Pane>
+                    <Grid Background="{ThemeResource LayerFillColorDefaultBrush}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
 
-                        <!--  Placeholder image shown before WebKit loads  -->
-                        <Image
-                            x:Name="HeroImage"
-                            VerticalAlignment="Center"
-                            Source="Assets/Background.png"
-                            Stretch="UniformToFill" />
-
-                        <!--  HWND host for WebKit view  -->
-                        <controls:HwndHostPanel x:Name="WebViewHost" />
-
-                        <!--  Autofill credential picker  -->
-                        <controls:AutofillPopup x:Name="AutofillPicker" />
-
-                        <!--  Media-capture consent prompt (anchors below the toolbar)  -->
-                        <controls:PermissionPrompt x:Name="PermissionPromptControl" />
-
-                        <!--  Find-in-page card (floats top-right over the web view)  -->
-                        <controls:FindBar x:Name="FindBar" />
-
-                        <!--  Internal page: Settings  -->
-                        <controls:SettingsPage x:Name="SettingsPageContent" Visibility="Collapsed" />
-
-                        <!--  Internal page: Downloads  -->
-                        <controls:DownloadsPage x:Name="DownloadsPageContent" Visibility="Collapsed" />
-
-                        <!--  Internal page: Start Page  -->
-                        <controls:StartPage x:Name="StartPageContent" Visibility="Collapsed" />
-
-                        <!--
-                            Tab overview (popup thumbnail grid; renders above
-                            the web HWND, so the host element stays visible
-                            but empty — it only sizes the popup's scrim)
-                        -->
-                        <controls:TabOverview x:Name="TabOverviewContent" />
-
-                        <!--  Loading Indicator  -->
-                        <ProgressBar
-                            x:Name="LoadingProgressBar"
-                            VerticalAlignment="Top"
-                            IsIndeterminate="True"
-                            Visibility="Collapsed" />
-
-                        <!--  Crash overlay + banner (Popup renders above native HWNDs)  -->
-                        <primitives:Popup
-                            x:Name="CrashBannerPopup"
-                            IsLightDismissEnabled="False"
-                            IsOpen="{x:Bind ViewModel.ActiveTab.IsCrashed, Mode=OneWay}"
-                            ShouldConstrainToRootBounds="False"
-                            VerticalOffset="-1">
-                            <Grid x:Name="CrashOverlay" Background="#C0300000">
-                                <InfoBar
-                                    x:Name="CrashBanner"
-                                    Title="The process for this web page crashed or was terminated."
-                                    VerticalAlignment="Top"
-                                    IsClosable="False"
-                                    IsOpen="True"
-                                    Message="To continue, try reloading the page or open a different website."
-                                    Severity="Error">
-                                    <InfoBar.ActionButton>
-                                        <Button Command="{x:Bind ViewModel.ActiveTabViewModel.ReloadCommand, Mode=OneWay}" Content="Reload" />
-                                    </InfoBar.ActionButton>
-                                </InfoBar>
+                        <!--  Pane Header  -->
+                        <StackPanel
+                            Grid.Row="0"
+                            Padding="0,8,0,0"
+                            Spacing="8">
+                            <!--  Sidebar Header (shows group name, "Tab Groups", or "Bookmarks")  -->
+                            <Grid Padding="8,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    x:Name="ActiveGroupNameText"
+                                    VerticalAlignment="Center"
+                                    FontSize="16"
+                                    FontWeight="SemiBold"
+                                    Text="{x:Bind ViewModel.SidebarHeaderText, Mode=OneWay}" />
+                                <Button
+                                    x:Name="TabLayoutButton"
+                                    Grid.Column="1"
+                                    Width="32"
+                                    Height="32"
+                                    Padding="0"
+                                    CornerRadius="4"
+                                    ToolTipService.ToolTip="Tab layout">
+                                    <FontIcon FontSize="14" Glyph="&#xE89A;" />
+                                    <Button.Flyout>
+                                        <MenuFlyout>
+                                            <RadioMenuFlyoutItem
+                                                x:Name="StandardLayoutMenuItem"
+                                                Click="TabLayoutMenuItem_Click"
+                                                GroupName="TabLayout"
+                                                Text="Standard tabs" />
+                                            <RadioMenuFlyoutItem
+                                                x:Name="CompactLayoutMenuItem"
+                                                Click="TabLayoutMenuItem_Click"
+                                                GroupName="TabLayout"
+                                                Text="Compact tabs" />
+                                            <RadioMenuFlyoutItem
+                                                x:Name="VerticalLayoutMenuItem"
+                                                Click="TabLayoutMenuItem_Click"
+                                                GroupName="TabLayout"
+                                                Text="Vertical tabs only" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
                             </Grid>
-                        </primitives:Popup>
 
-                        <!--  DevTools frontend of the active tab (engine HWND)  -->
-                        <controls:DevToolsPane x:Name="DevToolsPane" />
+                            <!--  Tab Groups row  -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                        <!--
-                            Pop-up blocked banner ("Block and Notify" mode;
-                            Popup renders above the web HWND). Shown/positioned
-                            by MainWindowContent.PopupBlocked.cs, auto-dismisses.
-                        -->
-                        <primitives:Popup
-                            x:Name="PopupBlockedBanner"
-                            IsLightDismissEnabled="False"
-                            ShouldConstrainToRootBounds="False">
-                            <!--
-                                Opaque base behind the InfoBar: a popup outside
-                                the root bounds has no backdrop, so the theme's
-                                translucent InfoBar background would composite
-                                against the page underneath and wash out.
-                            -->
-                            <Border
-                                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
-                                BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
-                                BorderThickness="1"
-                                CornerRadius="8">
-                                <InfoBar
-                                    x:Name="PopupBlockedInfoBar"
-                                    Title="Pop-up blocked"
-                                    MaxWidth="420"
-                                    Closed="PopupBlockedInfoBar_Closed"
-                                    IsClosable="True"
-                                    IsOpen="True"
-                                    Severity="Informational">
-                                    <InfoBar.ActionButton>
-                                        <Button
-                                            x:Name="PopupBlockedOpenButton"
-                                            Click="PopupBlockedOpen_Click"
-                                            Content="Open" />
-                                    </InfoBar.ActionButton>
-                                </InfoBar>
-                            </Border>
-                        </primitives:Popup>
-                    </Grid>
-
-                </Grid>
-            </SplitView.Content>
-
-            <SplitView.Pane>
-                <Grid Background="{ThemeResource LayerFillColorDefaultBrush}">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <!--  Pane Header  -->
-                    <StackPanel
-                        Grid.Row="0"
-                        Padding="0,8,0,0"
-                        Spacing="8">
-                        <!--  Sidebar Header (shows group name, "Tab Groups", or "Bookmarks")  -->
-                        <Grid Padding="8,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock
-                                x:Name="ActiveGroupNameText"
-                                VerticalAlignment="Center"
-                                FontSize="16"
-                                FontWeight="SemiBold"
-                                Text="{x:Bind ViewModel.SidebarHeaderText, Mode=OneWay}" />
-                            <Button
-                                x:Name="TabLayoutButton"
-                                Grid.Column="1"
-                                Width="32"
-                                Height="32"
-                                Padding="0"
-                                CornerRadius="4"
-                                ToolTipService.ToolTip="Tab layout">
-                                <FontIcon FontSize="14" Glyph="&#xE89A;" />
-                                <Button.Flyout>
-                                    <MenuFlyout>
-                                        <RadioMenuFlyoutItem
-                                            x:Name="StandardLayoutMenuItem"
-                                            Click="TabLayoutMenuItem_Click"
-                                            GroupName="TabLayout"
-                                            Text="Standard tabs" />
-                                        <RadioMenuFlyoutItem
-                                            x:Name="CompactLayoutMenuItem"
-                                            Click="TabLayoutMenuItem_Click"
-                                            GroupName="TabLayout"
-                                            Text="Compact tabs" />
-                                        <RadioMenuFlyoutItem
-                                            x:Name="VerticalLayoutMenuItem"
-                                            Click="TabLayoutMenuItem_Click"
-                                            GroupName="TabLayout"
-                                            Text="Vertical tabs only" />
-                                    </MenuFlyout>
-                                </Button.Flyout>
-                            </Button>
-                        </Grid>
-
-                        <!--  Tab Groups row  -->
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <!--  Tab Groups horizontal list (vertical mode: icons, horizontal mode: collapsed)  -->
-                            <ScrollViewer
-                                Grid.Column="0"
-                                HorizontalScrollBarVisibility="Auto"
-                                VerticalScrollBarVisibility="Disabled"
-                                Visibility="{x:Bind ViewModel.VerticalGroupHeadersVisibility, Mode=OneWay}">
-                                <ItemsControl
-                                    x:Name="TabGroupsList"
-                                    Padding="4,0"
-                                    ItemsSource="{x:Bind ViewModel.TabGroups, Mode=OneWay}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" Spacing="4" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="models:TabGroupViewModel">
-                                            <Button
-                                                Height="40"
-                                                Padding="12,8"
-                                                Background="{x:Bind IsSelected, Converter={StaticResource BoolToBackgroundConverter}, Mode=OneWay}"
-                                                Click="GroupHeader_Click"
-                                                CornerRadius="8"
-                                                Loaded="TabGroupButton_Loaded"
-                                                Style="{StaticResource TabGroupIconStyle}"
-                                                Tag="{x:Bind}"
-                                                ToolTipService.ToolTip="{x:Bind DisplayName, Mode=OneWay}">
-                                                <FontIcon FontSize="16" Glyph="&#xE8B7;" />
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-
-                            <!--  New Tab Group Button  -->
-                            <Button
-                                x:Name="NewTabGroupButton"
-                                Grid.Column="1"
-                                Height="40"
-                                Padding="12,8"
-                                VerticalAlignment="Top"
-                                Click="NewTabGroup_Click"
-                                CornerRadius="8">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon FontSize="16" Glyph="&#xE8F4;" />
-                                </StackPanel>
-                            </Button>
-                        </Grid>
-                    </StackPanel>
-
-                    <!--  Tab List Area  -->
-                    <Border x:Name="TabListContainer" Grid.Row="1">
-                        <Grid>
-                            <!--  Tabs panel (vertical tabs + group buttons)  -->
-                            <ScrollViewer
-                                x:Name="VerticalTabScrollViewer"
-                                Padding="4,0"
-                                HorizontalScrollBarVisibility="Disabled"
-                                VerticalScrollBarVisibility="Auto"
-                                Visibility="{x:Bind ViewModel.SidebarTabsModeVisibility, Mode=OneWay}">
-                                <StackPanel Orientation="Vertical" Spacing="4">
-                                    <!--  Vertical tabs (visible in vertical mode)  -->
-                                    <TreeView
-                                        x:Name="VerticalTabStrip"
-                                        CanDragItems="True"
-                                        CanReorderItems="True"
-                                        DragItemsCompleted="VerticalTabStrip_DragItemsCompleted"
-                                        ItemInvoked="VerticalTabTreeView_ItemInvoked"
-                                        SelectionMode="Single"
-                                        Visibility="{x:Bind ViewModel.VerticalTabsVisibility, Mode=OneWay}">
-                                        <TreeView.ItemTemplate>
-                                            <DataTemplate x:DataType="models:BrowserTab">
-                                                <TreeViewItem
-                                                    IsExpanded="True"
-                                                    ItemsSource="{x:Bind Children, Mode=OneWay}"
-                                                    PointerCaptureLost="Tab_PointerExited"
-                                                    PointerEntered="Tab_PointerEntered"
-                                                    PointerExited="Tab_PointerExited"
-                                                    PointerPressed="VerticalTab_PointerPressed"
-                                                    RightTapped="VerticalTab_RightTapped">
-                                                    <Grid
-                                                        Height="28"
-                                                        Padding="0,0"
-                                                        CornerRadius="4">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <Grid.RowDefinitions>
-                                                            <RowDefinition Height="Auto" />
-                                                            <RowDefinition Height="Auto" />
-                                                        </Grid.RowDefinitions>
-                                                        <!--  Favicon  -->
-                                                        <Border
-                                                            Grid.RowSpan="2"
-                                                            Width="20"
-                                                            Height="20"
-                                                            Margin="0,0,8,0"
-                                                            VerticalAlignment="Center"
-                                                            Background="{ThemeResource ControlFillColorDefaultBrush}"
-                                                            CornerRadius="4"
-                                                            Visibility="{x:Bind FaviconVisibility, Mode=OneWay}">
-                                                            <Grid>
-                                                                <TextBlock
-                                                                    HorizontalAlignment="Center"
-                                                                    VerticalAlignment="Center"
-                                                                    FontFamily="Segoe MDL2 Assets"
-                                                                    FontSize="10"
-                                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                                    Text="&#xE71B;"
-                                                                    Visibility="{x:Bind FaviconImageVisibility, Mode=OneWay}" />
-                                                                <Image
-                                                                    Width="16"
-                                                                    Height="16"
-                                                                    HorizontalAlignment="Center"
-                                                                    VerticalAlignment="Center"
-                                                                    Source="{x:Bind FaviconImage, Mode=OneWay}"
-                                                                    Stretch="UniformToFill"
-                                                                    Visibility="{x:Bind FaviconImageVisibility, Mode=OneWay}" />
-                                                                <ProgressRing
-                                                                    Width="16"
-                                                                    Height="16"
-                                                                    IsActive="{x:Bind ShowsLoadingIndicator, Mode=OneWay}" />
-                                                            </Grid>
-                                                        </Border>
-                                                        <!--  Title  -->
-                                                        <TextBlock
-                                                            Grid.Row="0"
-                                                            Grid.Column="1"
-                                                            Padding="0,4,0,0"
-                                                            VerticalAlignment="Center"
-                                                            FontSize="13"
-                                                            FontWeight="SemiBold"
-                                                            Opacity="{x:Bind TitleOpacity, Mode=OneWay}"
-                                                            Text="{x:Bind Title, Mode=OneWay}"
-                                                            TextTrimming="CharacterEllipsis"
-                                                            Visibility="{x:Bind TitleVisibility, Mode=OneWay}" />
-                                                        <!--  URL  -->
-                                                        <!--
-                                                    <TextBlock
-                                                        Grid.Row="1"
-                                                        Grid.Column="1"
-                                                        VerticalAlignment="Center"
-                                                        FontSize="11"
-                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                        Text="{x:Bind Url, Mode=OneWay}"
-                                                        TextTrimming="CharacterEllipsis" />-->
-                                                        <!--  Close button (hidden for pinned tabs)  -->
-                                                        <Button
-                                                            Grid.RowSpan="2"
-                                                            Grid.Column="2"
-                                                            Width="20"
-                                                            Height="20"
-                                                            Padding="0"
-                                                            VerticalAlignment="Center"
-                                                            Click="VerticalTabClose_Click"
-                                                            CornerRadius="4"
-                                                            Tag="{x:Bind}"
-                                                            Visibility="{x:Bind CloseButtonVisibility, Mode=OneWay}">
-                                                            <FontIcon FontSize="10" Glyph="&#xE711;" />
-                                                        </Button>
-                                                    </Grid>
-                                                </TreeViewItem>
+                                <!--  Tab Groups horizontal list (vertical mode: icons, horizontal mode: collapsed)  -->
+                                <ScrollViewer
+                                    Grid.Column="0"
+                                    HorizontalScrollBarVisibility="Auto"
+                                    VerticalScrollBarVisibility="Disabled"
+                                    Visibility="{x:Bind ViewModel.VerticalGroupHeadersVisibility, Mode=OneWay}">
+                                    <ItemsControl
+                                        x:Name="TabGroupsList"
+                                        Padding="4,0"
+                                        ItemsSource="{x:Bind ViewModel.TabGroups, Mode=OneWay}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="4" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:TabGroupViewModel">
+                                                <Button
+                                                    Height="40"
+                                                    Padding="12,8"
+                                                    Background="{x:Bind IsSelected, Converter={StaticResource BoolToBackgroundConverter}, Mode=OneWay}"
+                                                    Click="GroupHeader_Click"
+                                                    CornerRadius="8"
+                                                    Loaded="TabGroupButton_Loaded"
+                                                    Style="{StaticResource TabGroupIconStyle}"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="{x:Bind DisplayName, Mode=OneWay}">
+                                                    <FontIcon FontSize="16" Glyph="&#xE8B7;" />
+                                                </Button>
                                             </DataTemplate>
-                                        </TreeView.ItemTemplate>
-                                    </TreeView>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
 
-                                </StackPanel>
-                            </ScrollViewer>
+                                <!--  New Tab Group Button  -->
+                                <Button
+                                    x:Name="NewTabGroupButton"
+                                    Grid.Column="1"
+                                    Height="40"
+                                    Padding="12,8"
+                                    VerticalAlignment="Top"
+                                    Click="NewTabGroup_Click"
+                                    CornerRadius="8">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon FontSize="16" Glyph="&#xE8F4;" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
 
-                            <!--  Tab Groups panel  -->
-                            <controls:TabGroupListPanel
-                                x:Name="SidebarTabGroupsPanel"
-                                GroupRenamed="SidebarGroupRenamed"
-                                GroupSelected="SidebarGroupItem_Selected"
-                                GroupsReordered="SidebarGroupsReordered"
-                                NewGroupRequested="SidebarNewTabGroup_Requested"
-                                SavedTabGroups="{x:Bind ViewModel.SavedTabGroups}"
-                                SelectedGroup="{x:Bind ViewModel.ActiveGroup.Model, Mode=OneWay}"
-                                UnsavedTabGroup="{x:Bind ViewModel.UnsavedTabGroup, Mode=OneWay}"
-                                Visibility="{x:Bind ViewModel.SidebarTabGroupsVisibility, Mode=OneWay}" />
+                        <!--  Tab List Area  -->
+                        <Border x:Name="TabListContainer" Grid.Row="1">
+                            <Grid>
+                                <!--  Tabs panel (vertical tabs + group buttons)  -->
+                                <ScrollViewer
+                                    x:Name="VerticalTabScrollViewer"
+                                    Padding="4,0"
+                                    HorizontalScrollBarVisibility="Disabled"
+                                    VerticalScrollBarVisibility="Auto"
+                                    Visibility="{x:Bind ViewModel.SidebarTabsModeVisibility, Mode=OneWay}">
+                                    <StackPanel Orientation="Vertical" Spacing="4">
+                                        <!--  Vertical tabs (visible in vertical mode)  -->
+                                        <TreeView
+                                            x:Name="VerticalTabStrip"
+                                            CanDragItems="True"
+                                            CanReorderItems="True"
+                                            DragItemsCompleted="VerticalTabStrip_DragItemsCompleted"
+                                            ItemInvoked="VerticalTabTreeView_ItemInvoked"
+                                            SelectionMode="Single"
+                                            Visibility="{x:Bind ViewModel.VerticalTabsVisibility, Mode=OneWay}">
+                                            <TreeView.ItemTemplate>
+                                                <DataTemplate x:DataType="models:BrowserTab">
+                                                    <TreeViewItem
+                                                        IsExpanded="True"
+                                                        ItemsSource="{x:Bind Children, Mode=OneWay}"
+                                                        PointerCaptureLost="Tab_PointerExited"
+                                                        PointerEntered="Tab_PointerEntered"
+                                                        PointerExited="Tab_PointerExited"
+                                                        PointerPressed="VerticalTab_PointerPressed"
+                                                        RightTapped="VerticalTab_RightTapped">
+                                                        <Grid
+                                                            Height="28"
+                                                            Padding="0,0"
+                                                            CornerRadius="4">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                            </Grid.RowDefinitions>
+                                                            <!--  Favicon  -->
+                                                            <Border
+                                                                Grid.RowSpan="2"
+                                                                Width="20"
+                                                                Height="20"
+                                                                Margin="0,0,8,0"
+                                                                VerticalAlignment="Center"
+                                                                Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                                                CornerRadius="4"
+                                                                Visibility="{x:Bind FaviconVisibility, Mode=OneWay}">
+                                                                <Grid>
+                                                                    <TextBlock
+                                                                        HorizontalAlignment="Center"
+                                                                        VerticalAlignment="Center"
+                                                                        FontFamily="Segoe MDL2 Assets"
+                                                                        FontSize="10"
+                                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                        Text="&#xE71B;"
+                                                                        Visibility="{x:Bind FaviconImageVisibility, Mode=OneWay}" />
+                                                                    <Image
+                                                                        Width="16"
+                                                                        Height="16"
+                                                                        HorizontalAlignment="Center"
+                                                                        VerticalAlignment="Center"
+                                                                        Source="{x:Bind FaviconImage, Mode=OneWay}"
+                                                                        Stretch="UniformToFill"
+                                                                        Visibility="{x:Bind FaviconImageVisibility, Mode=OneWay}" />
+                                                                    <ProgressRing
+                                                                        Width="16"
+                                                                        Height="16"
+                                                                        IsActive="{x:Bind ShowsLoadingIndicator, Mode=OneWay}" />
+                                                                </Grid>
+                                                            </Border>
+                                                            <!--  Title  -->
+                                                            <TextBlock
+                                                                Grid.Row="0"
+                                                                Grid.Column="1"
+                                                                Padding="0,4,0,0"
+                                                                VerticalAlignment="Center"
+                                                                FontSize="13"
+                                                                FontWeight="SemiBold"
+                                                                Opacity="{x:Bind TitleOpacity, Mode=OneWay}"
+                                                                Text="{x:Bind Title, Mode=OneWay}"
+                                                                TextTrimming="CharacterEllipsis"
+                                                                Visibility="{x:Bind TitleVisibility, Mode=OneWay}" />
+                                                            <!--  URL  -->
+                                                            <!--
+                                                        <TextBlock
+                                                            Grid.Row="1"
+                                                            Grid.Column="1"
+                                                            VerticalAlignment="Center"
+                                                            FontSize="11"
+                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                            Text="{x:Bind Url, Mode=OneWay}"
+                                                            TextTrimming="CharacterEllipsis" />-->
+                                                            <!--  Close button (hidden for pinned tabs)  -->
+                                                            <Button
+                                                                Grid.RowSpan="2"
+                                                                Grid.Column="2"
+                                                                Width="20"
+                                                                Height="20"
+                                                                Padding="0"
+                                                                VerticalAlignment="Center"
+                                                                Click="VerticalTabClose_Click"
+                                                                CornerRadius="4"
+                                                                Tag="{x:Bind}"
+                                                                Visibility="{x:Bind CloseButtonVisibility, Mode=OneWay}">
+                                                                <FontIcon FontSize="10" Glyph="&#xE711;" />
+                                                            </Button>
+                                                        </Grid>
+                                                    </TreeViewItem>
+                                                </DataTemplate>
+                                            </TreeView.ItemTemplate>
+                                        </TreeView>
 
-                            <!--  Bookmarks panel  -->
-                            <TreeView
-                                x:Name="BookmarksTreeView"
-                                Padding="4,0"
-                                AllowDrop="True"
-                                CanDragItems="True"
-                                CanReorderItems="True"
-                                DragItemsCompleted="BookmarksTreeView_DragItemsCompleted"
-                                ItemInvoked="BookmarksTreeView_ItemInvoked"
-                                ItemsSource="{x:Bind _bookmarkNodes}"
-                                SelectionMode="Single"
-                                Visibility="{x:Bind ViewModel.SidebarBookmarksVisibility, Mode=OneWay}">
-                                <TreeView.ContextFlyout>
-                                    <MenuFlyout>
-                                        <MenuFlyoutItem Click="BookmarksAddFolder_Click" Text="New Folder">
-                                            <MenuFlyoutItem.Icon>
-                                                <FontIcon Glyph="&#xE8F4;" />
-                                            </MenuFlyoutItem.Icon>
-                                        </MenuFlyoutItem>
-                                    </MenuFlyout>
-                                </TreeView.ContextFlyout>
-                                <TreeView.ItemTemplate>
-                                    <DataTemplate x:DataType="models:BookmarkTreeNode">
-                                        <TreeViewItem
-                                            AllowDrop="{x:Bind IsFolder}"
-                                            IsExpanded="{x:Bind IsFolder}"
-                                            ItemsSource="{x:Bind FolderChildren}"
-                                            PointerPressed="BookmarkTreeItem_PointerPressed">
-                                            <TreeViewItem.ContextFlyout>
-                                                <MenuFlyout>
-                                                    <MenuFlyoutItem
-                                                        Click="BookmarkItem_Delete_Click"
-                                                        IsEnabled="{x:Bind IsDeleteEnabled}"
-                                                        Tag="{x:Bind}"
-                                                        Text="Delete">
-                                                        <MenuFlyoutItem.Icon>
-                                                            <FontIcon Glyph="&#xE74D;" />
-                                                        </MenuFlyoutItem.Icon>
-                                                    </MenuFlyoutItem>
-                                                </MenuFlyout>
-                                            </TreeViewItem.ContextFlyout>
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <Grid
-                                                    Width="16"
-                                                    Height="16"
-                                                    VerticalAlignment="Center">
-                                                    <FontIcon
-                                                        HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center"
-                                                        FontSize="14"
-                                                        Glyph="{x:Bind IconGlyph}" />
-                                                    <Image
+                                    </StackPanel>
+                                </ScrollViewer>
+
+                                <!--  Tab Groups panel  -->
+                                <controls:TabGroupListPanel
+                                    x:Name="SidebarTabGroupsPanel"
+                                    GroupRenamed="SidebarGroupRenamed"
+                                    GroupSelected="SidebarGroupItem_Selected"
+                                    GroupsReordered="SidebarGroupsReordered"
+                                    NewGroupRequested="SidebarNewTabGroup_Requested"
+                                    SavedTabGroups="{x:Bind ViewModel.SavedTabGroups}"
+                                    SelectedGroup="{x:Bind ViewModel.ActiveGroup.Model, Mode=OneWay}"
+                                    UnsavedTabGroup="{x:Bind ViewModel.UnsavedTabGroup, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.SidebarTabGroupsVisibility, Mode=OneWay}" />
+
+                                <!--  Bookmarks panel  -->
+                                <TreeView
+                                    x:Name="BookmarksTreeView"
+                                    Padding="4,0"
+                                    AllowDrop="True"
+                                    CanDragItems="True"
+                                    CanReorderItems="True"
+                                    DragItemsCompleted="BookmarksTreeView_DragItemsCompleted"
+                                    ItemInvoked="BookmarksTreeView_ItemInvoked"
+                                    ItemsSource="{x:Bind _bookmarkNodes}"
+                                    SelectionMode="Single"
+                                    Visibility="{x:Bind ViewModel.SidebarBookmarksVisibility, Mode=OneWay}">
+                                    <TreeView.ContextFlyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem Click="BookmarksAddFolder_Click" Text="New Folder">
+                                                <MenuFlyoutItem.Icon>
+                                                    <FontIcon Glyph="&#xE8F4;" />
+                                                </MenuFlyoutItem.Icon>
+                                            </MenuFlyoutItem>
+                                        </MenuFlyout>
+                                    </TreeView.ContextFlyout>
+                                    <TreeView.ItemTemplate>
+                                        <DataTemplate x:DataType="models:BookmarkTreeNode">
+                                            <TreeViewItem
+                                                AllowDrop="{x:Bind IsFolder}"
+                                                IsExpanded="{x:Bind IsFolder}"
+                                                ItemsSource="{x:Bind FolderChildren}"
+                                                PointerPressed="BookmarkTreeItem_PointerPressed">
+                                                <TreeViewItem.ContextFlyout>
+                                                    <MenuFlyout>
+                                                        <MenuFlyoutItem
+                                                            Click="BookmarkItem_Delete_Click"
+                                                            IsEnabled="{x:Bind IsDeleteEnabled}"
+                                                            Tag="{x:Bind}"
+                                                            Text="Delete">
+                                                            <MenuFlyoutItem.Icon>
+                                                                <FontIcon Glyph="&#xE74D;" />
+                                                            </MenuFlyoutItem.Icon>
+                                                        </MenuFlyoutItem>
+                                                    </MenuFlyout>
+                                                </TreeViewItem.ContextFlyout>
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Grid
                                                         Width="16"
                                                         Height="16"
-                                                        Source="{x:Bind FaviconImage, Mode=OneWay}"
-                                                        Stretch="UniformToFill" />
-                                                </Grid>
-                                                <TextBlock
-                                                    VerticalAlignment="Center"
-                                                    FontWeight="{x:Bind models:BookmarkTreeNode.FolderFontWeight(IsFolder)}"
-                                                    Text="{x:Bind Title}"
-                                                    TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </TreeViewItem>
-                                    </DataTemplate>
-                                </TreeView.ItemTemplate>
-                            </TreeView>
-
-                            <!--  Reading List panel  -->
-                            <ScrollViewer
-                                Padding="4,0"
-                                HorizontalScrollBarVisibility="Disabled"
-                                VerticalScrollBarVisibility="Auto"
-                                Visibility="{x:Bind ViewModel.SidebarReadingListVisibility, Mode=OneWay}">
-                                <ListView
-                                    x:Name="ReadingListView"
-                                    IsItemClickEnabled="True"
-                                    ItemClick="ReadingListItem_Click"
-                                    SelectionMode="None">
-                                    <ListView.ItemTemplate>
-                                        <DataTemplate x:DataType="models:ReadingListEntry">
-                                            <Grid
-                                                Padding="4,8"
-                                                ColumnSpacing="12"
-                                                Opacity="{x:Bind IsUnread, Converter={StaticResource BoolToOpacityConverter}, Mode=OneWay}">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <Grid
-                                                    Grid.Column="0"
-                                                    Width="16"
-                                                    Height="16"
-                                                    VerticalAlignment="Center">
-                                                    <FontIcon
-                                                        HorizontalAlignment="Center"
+                                                        VerticalAlignment="Center">
+                                                        <FontIcon
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            FontSize="14"
+                                                            Glyph="{x:Bind IconGlyph}" />
+                                                        <Image
+                                                            Width="16"
+                                                            Height="16"
+                                                            Source="{x:Bind FaviconImage, Mode=OneWay}"
+                                                            Stretch="UniformToFill" />
+                                                    </Grid>
+                                                    <TextBlock
                                                         VerticalAlignment="Center"
-                                                        FontSize="16"
-                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                        Glyph="&#xE736;" />
-                                                    <Image
-                                                        Width="16"
-                                                        Height="16"
-                                                        Source="{x:Bind FaviconImage, Mode=OneWay}"
-                                                        Stretch="UniformToFill" />
-                                                </Grid>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock
-                                                        FontSize="13"
-                                                        FontWeight="{x:Bind IsUnread, Converter={StaticResource BoolToFontWeightConverter}, Mode=OneWay}"
-                                                        Text="{x:Bind Title, Mode=OneWay}"
-                                                        TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock
-                                                        FontSize="11"
-                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                        Text="{x:Bind Address, Mode=OneWay}"
+                                                        FontWeight="{x:Bind models:BookmarkTreeNode.FolderFontWeight(IsFolder)}"
+                                                        Text="{x:Bind Title}"
                                                         TextTrimming="CharacterEllipsis" />
                                                 </StackPanel>
-                                            </Grid>
+                                            </TreeViewItem>
                                         </DataTemplate>
-                                    </ListView.ItemTemplate>
-                                </ListView>
-                            </ScrollViewer>
-                        </Grid>
-                    </Border>
+                                    </TreeView.ItemTemplate>
+                                </TreeView>
 
-                    <!--  New Tab Button  -->
-                    <StackPanel
-                        Grid.Row="2"
-                        Padding="4,8"
-                        Spacing="4">
-                        <Button
-                            x:Name="NewTabSidebarButton"
-                            Height="40"
-                            Padding="12,8"
-                            HorizontalAlignment="Stretch"
-                            Click="NewTab_Click"
-                            CornerRadius="8"
-                            Visibility="{x:Bind ViewModel.NewTabSidebarButtonVisibility, Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontSize="16" Glyph="&#xE710;" />
-                                <TextBlock VerticalAlignment="Center" Text="New Tab" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
+                                <!--  Reading List panel  -->
+                                <ScrollViewer
+                                    Padding="4,0"
+                                    HorizontalScrollBarVisibility="Disabled"
+                                    VerticalScrollBarVisibility="Auto"
+                                    Visibility="{x:Bind ViewModel.SidebarReadingListVisibility, Mode=OneWay}">
+                                    <ListView
+                                        x:Name="ReadingListView"
+                                        IsItemClickEnabled="True"
+                                        ItemClick="ReadingListItem_Click"
+                                        SelectionMode="None">
+                                        <ListView.ItemTemplate>
+                                            <DataTemplate x:DataType="models:ReadingListEntry">
+                                                <Grid
+                                                    Padding="4,8"
+                                                    ColumnSpacing="12"
+                                                    Opacity="{x:Bind IsUnread, Converter={StaticResource BoolToOpacityConverter}, Mode=OneWay}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid
+                                                        Grid.Column="0"
+                                                        Width="16"
+                                                        Height="16"
+                                                        VerticalAlignment="Center">
+                                                        <FontIcon
+                                                            HorizontalAlignment="Center"
+                                                            VerticalAlignment="Center"
+                                                            FontSize="16"
+                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                            Glyph="&#xE736;" />
+                                                        <Image
+                                                            Width="16"
+                                                            Height="16"
+                                                            Source="{x:Bind FaviconImage, Mode=OneWay}"
+                                                            Stretch="UniformToFill" />
+                                                    </Grid>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock
+                                                            FontSize="13"
+                                                            FontWeight="{x:Bind IsUnread, Converter={StaticResource BoolToFontWeightConverter}, Mode=OneWay}"
+                                                            Text="{x:Bind Title, Mode=OneWay}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock
+                                                            FontSize="11"
+                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                            Text="{x:Bind Address, Mode=OneWay}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListView.ItemTemplate>
+                                    </ListView>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
 
-                    <!--  Footer Navigation Items (populated programmatically from SidebarPage enum)  -->
-                    <StackPanel
-                        x:Name="SidebarNavButtons"
-                        Grid.Row="3"
-                        Padding="4,0,4,8"
-                        Spacing="2" />
-                </Grid>
-            </SplitView.Pane>
-        </SplitView>
+                        <!--  New Tab Button  -->
+                        <StackPanel
+                            Grid.Row="2"
+                            Padding="4,8"
+                            Spacing="4">
+                            <Button
+                                x:Name="NewTabSidebarButton"
+                                Height="40"
+                                Padding="12,8"
+                                HorizontalAlignment="Stretch"
+                                Click="NewTab_Click"
+                                CornerRadius="8"
+                                Visibility="{x:Bind ViewModel.NewTabSidebarButtonVisibility, Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon FontSize="16" Glyph="&#xE710;" />
+                                    <TextBlock VerticalAlignment="Center" Text="New Tab" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <!--  Footer Navigation Items (populated programmatically from SidebarPage enum)  -->
+                        <StackPanel
+                            x:Name="SidebarNavButtons"
+                            Grid.Row="3"
+                            Padding="4,0,4,8"
+                            Spacing="2" />
+                    </Grid>
+                </SplitView.Pane>
+            </SplitView>
+        </Grid>
 
         <!--  Tab Group Switcher Popover  -->
         <controls:TabGroupSwitcherPopup x:Name="TabGroupSwitcher" Grid.Row="1" />

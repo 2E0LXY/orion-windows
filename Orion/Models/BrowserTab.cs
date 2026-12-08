@@ -30,7 +30,7 @@ namespace Orion
         /// </summary>
         private static readonly Dictionary<string, string> InternalPageTitles = new()
         {
-            [StartPageUrl] = "Start Page",
+            [StartPageUrl] = "New Tab",
             ["orion://settings"] = "Settings",
             ["orion://downloads"] = "Downloads",
         };

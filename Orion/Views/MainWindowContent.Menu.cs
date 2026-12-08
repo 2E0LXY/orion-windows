@@ -305,7 +305,7 @@ namespace Orion
             forwardItem.Click += (s, e) => ViewModel.ActiveTabViewModel?.GoForwardCommand.Execute(null);
             history.Items.Add(forwardItem);
             var homeItem = new MenuFlyoutItem { Text = "Home", KeyboardAcceleratorTextOverride = "Ctrl+Shift+H" };
-            homeItem.Click += (s, e) => NavigateToUrl("about:blank");
+            homeItem.Click += (s, e) => NavigateToUrl(BrowserTab.StartPageUrl);
             history.Items.Add(homeItem);
             history.Items.Add(new MenuFlyoutSeparator());
             var recentlyClosed = new MenuFlyoutSubItem { Text = "Recently Closed" };
