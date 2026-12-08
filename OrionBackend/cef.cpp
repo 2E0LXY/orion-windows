@@ -343,6 +343,24 @@ public:
     }
 
 private:
+    void handleEvalResult(int32_t requestId, bool success, const void* result, size_t result_size)
+    {
+        if (!m_entry->callbacks.scriptResult) return;
+        std::string out;
+        if (success && result && result_size > 0) {
+            auto parsed = CefParseJSON(result, result_size, JSON_PARSER_RFC);
+            auto dict = parsed ? parsed->GetDictionary() : nullptr;
+            if (dict && !dict->HasKey("exceptionDetails") && dict->HasKey("result")) {
+                auto r = dict->GetDictionary("result");
+                if (r && r->HasKey("value"))
+                    out = CefWriteJSON(r->GetValue("value"), JSON_WRITER_DEFAULT).ToString();
+                else if (r)
+                    out = "null";
+            }
+        }
+        m_entry->callbacks.scriptResult(requestId, out.empty() ? nullptr : out.c_str());
+    }
+
     void handleSnapshotResult(bool success, const void* result, size_t result_size)
     {
         if (!m_entry->callbacks.snapshotTaken)
@@ -728,24 +746,6 @@ public:
             scrapeCredentialsViaDevTools(browser);
         }
         return true;
-    }
-
-    void handleEvalResult(int32_t requestId, bool success, const void* result, size_t result_size)
-    {
-        if (!m_entry->callbacks.scriptResult) return;
-        std::string out;
-        if (success && result && result_size > 0) {
-            auto parsed = CefParseJSON(result, result_size, JSON_PARSER_RFC);
-            auto dict = parsed ? parsed->GetDictionary() : nullptr;
-            if (dict && !dict->HasKey("exceptionDetails") && dict->HasKey("result")) {
-                auto r = dict->GetDictionary("result");
-                if (r && r->HasKey("value"))
-                    out = CefWriteJSON(r->GetValue("value"), JSON_WRITER_DEFAULT).ToString();
-                else if (r)
-                    out = "null";
-            }
-        }
-        m_entry->callbacks.scriptResult(requestId, out.empty() ? nullptr : out.c_str());
     }
 
     void scrapeCredentialsViaDevTools(CefRefPtr<CefBrowser> browser)
