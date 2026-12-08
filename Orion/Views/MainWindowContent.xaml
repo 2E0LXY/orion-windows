@@ -180,6 +180,11 @@
             Visibility="{x:Bind ViewModel.TitleBarVisibility, Mode=OneWay}">
             <TitleBar.LeftHeader>
                 <StackPanel Orientation="Horizontal">
+                    <!--  OrionX brand mark  -->
+                    <StackPanel Margin="10,0,10,0" VerticalAlignment="Center" Orientation="Horizontal" Spacing="6" AutomationProperties.AccessibilityView="Raw">
+                        <Image Width="30" Height="22" Source="ms-appx:///Assets/Reference/orionx-logo.png" Stretch="Uniform" />
+                        <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="OrionX" />
+                    </StackPanel>
                     <!--  Sidebar Toggle Button  -->
                     <ToggleSplitButton
                         x:Name="PaneToggleButton"
@@ -346,7 +351,10 @@
                     <Button x:Name="HomeToolbarButton" Width="36" Height="36" Margin="4,0,0,0"
                         Click="HomeToolbarButton_Click" AutomationProperties.Name="Home"
                         ToolTipService.ToolTip="Home (Ctrl+Shift+H)" CornerRadius="10" BorderThickness="0" Background="Transparent" Padding="0">
-                        <Button.KeyboardAccelerators>
+                        <Button.KeyboardAccelerators
+                            Padding="0"
+                            Background="Transparent"
+                            BorderThickness="0">
                             <KeyboardAccelerator Key="H" Modifiers="Control,Shift" />
                         </Button.KeyboardAccelerators>
                         <Image Source="ms-appx:///Assets/Reference/home.png" Width="34" Height="34" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw" />
@@ -368,7 +376,8 @@
                         Margin="0,0,4,0"
                         Background="Transparent"
                         BorderThickness="1"
-                        AutomationProperties.Name="Website settings" ToolTipService.ToolTip="Website settings" BorderBrush="#40536D91">
+                        AutomationProperties.Name="Website settings" ToolTipService.ToolTip="Website settings" BorderBrush="#40536D91"
+                            Padding="0">
                         <Image Source="ms-appx:///Assets/Reference/privacy.png" Width="34" Height="34" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw" />
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -537,7 +546,8 @@
                             Click="BookmarkButton_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            AutomationProperties.Name="Bookmark this page" ToolTipService.ToolTip="Bookmark this page" CornerRadius="10" BorderBrush="#40536D91">
+                            AutomationProperties.Name="Bookmark this page" ToolTipService.ToolTip="Bookmark this page" CornerRadius="10" BorderBrush="#40536D91"
+                            Padding="0">
                             <Image Source="ms-appx:///Assets/Reference/bookmark.png" Width="34" Height="34" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw" />
                         </Button>
 
@@ -551,7 +561,8 @@
                             Click="NewTab_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            AutomationProperties.Name="New tab" ToolTipService.ToolTip="New tab" CornerRadius="10" BorderBrush="#40536D91">
+                            AutomationProperties.Name="New tab" ToolTipService.ToolTip="New tab" CornerRadius="10" BorderBrush="#40536D91"
+                            Padding="0">
                             <Image Source="ms-appx:///Assets/Reference/newtab.png" Width="34" Height="34" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw" />
                         </Button>
 
@@ -565,7 +576,8 @@
                             Click="SidebarHistory_Click"
                             FontFamily="Segoe MDL2 Assets"
                             FontSize="16"
-                            AutomationProperties.Name="History" ToolTipService.ToolTip="History" CornerRadius="10" BorderBrush="#40536D91">
+                            AutomationProperties.Name="History" ToolTipService.ToolTip="History" CornerRadius="10" BorderBrush="#40536D91"
+                            Padding="0">
                             <Image Source="ms-appx:///Assets/Reference/history.png" Width="34" Height="34" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw" />
                         </Button>
                     </StackPanel>
