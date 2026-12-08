@@ -79,6 +79,15 @@ namespace Orion
             DialogPopup.XamlRoot = parent.XamlRoot;
             DialogPopup.IsOpen = true;
 
+            // Escape cancels like a ContentDialog; focus goes into the dialog so the key reaches it.
+            OverlayGrid.KeyDown -= OnOverlayKeyDown;
+            OverlayGrid.KeyDown += OnOverlayKeyDown;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                Control? first = PrimaryButton.Visibility == Visibility.Visible ? PrimaryButton : CloseButton;
+                first?.Focus(FocusState.Programmatic);
+            });
+
             return _tcs.Task;
         }
 
@@ -92,6 +101,13 @@ namespace Orion
         }
 
         private void OnParentSizeChanged(object sender, SizeChangedEventArgs e) => UpdateOverlaySize();
+
+        private void OnOverlayKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+        {
+            if (e.Key != Windows.System.VirtualKey.Escape) return;
+            e.Handled = true;
+            CloseWithResult(CloseButton.Visibility == Visibility.Visible ? PopupDialogResult.Close : PopupDialogResult.None);
+        }
 
         private void CloseWithResult(PopupDialogResult result)
         {
