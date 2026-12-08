@@ -78,9 +78,18 @@ jobs:
           $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null
           Write-Host "main window rect $($r.L),$($r.T) $($r.R-$r.L)x$($r.B-$r.T)"
           Shot '04-before-clicks'
-          [W]::Click(115, 71); Start-Sleep 3; Shot '05-after-home-click'
-          [W]::Click(25, 71); Start-Sleep 3; Shot '06-after-back-click'
-          [W]::Click(($r.R - 20), 71); Start-Sleep 3; Shot '07-after-menu-click'
+          Add-Type -AssemblyName System.Windows.Forms
+          $btns = [ordered]@{ 'privacy'=148; 'refresh'=758; 'bookmark'=796; 'newtab'=831; 'downloads'=878; 'ai'=920; 'taboverview'=960; 'menu'=1000; 'back'=25 }
+          $n = 10
+          foreach ($k in $btns.Keys) {
+            [W]::SetForegroundWindow($h) | Out-Null
+            [W]::Click($btns[$k], 71); Start-Sleep 3; Shot ("{0:D2}-click-{1}" -f $n, $k); $n++
+            [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+            Get-Process -Name Orion -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $p.Id -and $_.MainWindowHandle -ne 0 } | ForEach-Object { Write-Host "extra window: $($_.MainWindowTitle)" }
+          }
+          # rail buttons on the start page (Home first)
+          [W]::Click(107, 71); Start-Sleep 3
+          foreach ($y in @(@('rail-bookmarks',315),@('rail-history',395),@('rail-settings',645))) { [W]::Click(55, $y[1]); Start-Sleep 3; Shot ("{0:D2}-{1}" -f $n, $y[0]); $n++; [W]::Click(107, 71); Start-Sleep 2 }
           [W]::Click(512, 400); Start-Sleep 1
           [W]::ShowWindow($h, 9) | Out-Null
           foreach ($s in @(@(1536,864),@(1280,720))) { [W]::MoveWindow($h, 0, 0, $s[0], $s[1], $true) | Out-Null; Start-Sleep 4; WinShot $h "03-window-$($s[0])x$($s[1])" }
