@@ -47,7 +47,7 @@ namespace Orion
         private void UpdateRail()
         {
             int count = 0;
-            foreach (object _ in ViewModel.FlattenedActiveGroupTabs) count++;
+            if (ViewModel.FlattenedActiveGroupTabs is System.Collections.IEnumerable tabs) foreach (object? _ in tabs) count++;
             RailTabCount.Text = count > 99 ? "99+" : count.ToString();
             RailTabCountBadge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
             RailDownloadsDot.Visibility = _activeDownloads.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
