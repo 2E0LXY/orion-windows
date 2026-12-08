@@ -104,6 +104,9 @@ namespace Orion
                     case "downloads": OpenDownloadsTab(); break;
                     case "passwords": OpenSettingsTab("Passwords"); break;
                     case "settings": OpenSettingsTab(); break;
+                    case "privacy": OpenSettingsTab("Privacy"); break;
+                    case "sync": OpenSettingsTab("Sync"); break;
+                    case "ai": _ai?.Toggle(); break;
                 }
             };
             StartPageContent.AiRequested += (_, prompt) => _ai?.Ask(prompt);
