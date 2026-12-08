@@ -351,10 +351,7 @@
                     <Button x:Name="HomeToolbarButton" Width="36" Height="36" Margin="4,0,0,0"
                         Click="HomeToolbarButton_Click" AutomationProperties.Name="Home"
                         ToolTipService.ToolTip="Home (Ctrl+Shift+H)" CornerRadius="10" BorderThickness="0" Background="Transparent" Padding="0">
-                        <Button.KeyboardAccelerators
-                            Padding="0"
-                            Background="Transparent"
-                            BorderThickness="0">
+                        <Button.KeyboardAccelerators>
                             <KeyboardAccelerator Key="H" Modifiers="Control,Shift" />
                         </Button.KeyboardAccelerators>
                         <Image Source="ms-appx:///Assets/Reference/home.png" Width="34" Height="34" Stretch="Uniform" AutomationProperties.AccessibilityView="Raw" />
