@@ -77,19 +77,38 @@ jobs:
           Write-Host "--- child windows (maximised)"; Write-Host ([W]::Children($h))
           $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null
           Write-Host "main window rect $($r.L),$($r.T) $($r.R-$r.L)x$($r.B-$r.T)"
-          Shot '04-before-clicks'
+          Shot '04-start-page'
           Add-Type -AssemblyName System.Windows.Forms
-          $btns = [ordered]@{ 'menu'=1000; 'downloads'=878; 'ai'=920; 'taboverview'=960; 'newtab'=831; 'back'=25; 'privacy'=148 }
           $n = 10
-          foreach ($k in $btns.Keys) {
+          function Step($name, $x, $y, $wait = 3) {
             [W]::SetForegroundWindow($h) | Out-Null
-            [W]::Click($btns[$k], 71); Start-Sleep 3; Shot ("{0:D2}-click-{1}" -f $n, $k); $n++
-            [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
-            Get-Process -Name Orion -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $p.Id -and $_.MainWindowHandle -ne 0 } | ForEach-Object { Write-Host "extra window: $($_.MainWindowTitle)" }
+            [W]::Click($x, $y); Start-Sleep $wait
+            Shot ("{0:D2}-{1}" -f $script:n, $name); $script:n++
           }
-          # rail buttons on the start page (Home first)
-          [W]::Click(107, 71); Start-Sleep 3
-          foreach ($y in @(@('rail-bookmarks',315),@('rail-history',395),@('rail-settings',645))) { [W]::Click(55, $y[1]); Start-Sleep 3; Shot ("{0:D2}-{1}" -f $n, $y[0]); $n++; [W]::Click(107, 71); Start-Sleep 2 }
+          function Esc { [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1 }
+          # left rail (maximised 1024x768: rail items at x=48)
+          Step 'rail-bookmarks-open' 48 250
+          Step 'rail-bookmarks-close' 48 250
+          Step 'rail-tabs-open' 48 172
+          Step 'rail-tabs-close' 48 172
+          Step 'rail-settings' 48 562
+          Step 'rail-downloads' 48 406
+          Step 'rail-home' 48 94
+          Step 'rail-history' 48 328; Get-Process -Name Orion | Where-Object { $_.MainWindowTitle } | ForEach-Object { Write-Host "window: $($_.MainWindowTitle)" }
+          # open a real page via the default-browser path (second process forwards open-url)
+          Start-Process -FilePath $exe.FullName -ArgumentList 'https://example.com/' -WorkingDirectory $exe.DirectoryName
+          Start-Sleep 8; [W]::SetForegroundWindow($h) | Out-Null; Shot ("{0:D2}-opened-example" -f $n); $n++
+          Step 'toolbar-refresh' 758 71
+          Step 'toolbar-home' 107 71
+          Step 'toolbar-back' 25 71
+          Step 'toolbar-forward' 66 71
+          Step 'toolbar-menu' 1000 71; Esc
+          Step 'toolbar-downloads' 878 71; Esc
+          Step 'toolbar-ai' 920 71; Esc
+          Step 'toolbar-taboverview' 960 71; Esc
+          Step 'toolbar-bookmark' 796 71; Esc
+          Shot ("{0:D2}-after-esc-bookmark" -f $n); $n++
+          Step 'toolbar-newtab' 831 71
           [W]::Click(512, 400); Start-Sleep 1
           [W]::ShowWindow($h, 9) | Out-Null
           foreach ($s in @(@(1536,864),@(1280,720))) { [W]::MoveWindow($h, 0, 0, $s[0], $s[1], $true) | Out-Null; Start-Sleep 4; WinShot $h "03-window-$($s[0])x$($s[1])" }
