@@ -79,7 +79,7 @@ jobs:
           Write-Host "main window rect $($r.L),$($r.T) $($r.R-$r.L)x$($r.B-$r.T)"
           Shot '04-before-clicks'
           Add-Type -AssemblyName System.Windows.Forms
-          $btns = [ordered]@{ 'privacy'=148; 'refresh'=758; 'bookmark'=796; 'newtab'=831; 'downloads'=878; 'ai'=920; 'taboverview'=960; 'menu'=1000; 'back'=25 }
+          $btns = [ordered]@{ 'menu'=1000; 'downloads'=878; 'ai'=920; 'taboverview'=960; 'newtab'=831; 'back'=25; 'privacy'=148 }
           $n = 10
           foreach ($k in $btns.Keys) {
             [W]::SetForegroundWindow($h) | Out-Null
