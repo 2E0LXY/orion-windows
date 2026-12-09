@@ -73,21 +73,25 @@ namespace Orion
             switch (action)
             {
                 case "home":
+                    ViewModel.ShowSidebar = false;
                     NavigateToUrl(BrowserTab.StartPageUrl);
                     break;
                 case "tabs":
+                    ViewModel.ShowSidebar = false;
+                    ToggleTabOverview();
+                    break;
                 case "bookmarks":
                 {
-                    SidebarPage page = action == "tabs" ? SidebarPage.tabs : SidebarPage.bookmarks;
+                    SidebarPage page = SidebarPage.bookmarks;
                     bool open = ViewModel.ShowSidebar && ViewModel.SelectedSidebarPage == page;
                     ViewModel.SelectedSidebarPage = page;
                     ViewModel.ShowSidebar = !open;
                     break;
                 }
                 case "history": LibraryWindow.ShowHistory(profileId: ViewModel.ActiveProfileId); break;
-                case "downloads": OpenDownloadsTab(); break;
-                case "passwords": OpenSettingsTab("Passwords"); break;
-                case "settings": OpenSettingsTab(); break;
+                case "downloads": ViewModel.ShowSidebar = false; OpenDownloadsTab(); break;
+                case "passwords": ViewModel.ShowSidebar = false; OpenSettingsTab("Passwords"); break;
+                case "settings": ViewModel.ShowSidebar = false; OpenSettingsTab(); break;
             }
             UpdateRail();
         }
