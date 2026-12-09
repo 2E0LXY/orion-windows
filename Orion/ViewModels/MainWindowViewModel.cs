@@ -788,6 +788,18 @@ namespace Orion
         /// Creates a new tab group.
         /// </summary>
         /// <returns>The newly created tab group.</returns>
+        /// <summary>Selects the first group, or creates an empty one, when no group is active.</summary>
+        public void EnsureActiveGroup()
+        {
+            if (ActiveGroup != null) return;
+            ActiveGroup = TabGroups.FirstOrDefault();
+            if (ActiveGroup == null)
+            {
+                TabGroupViewModel vm = CreateTabGroup(forceEmpty: true);
+                ActiveGroup ??= vm;
+            }
+        }
+
         public TabGroupViewModel CreateTabGroup(bool forceEmpty = false)
         {
             string name = GenerateTabGroupName();
@@ -853,6 +865,9 @@ namespace Orion
         public BrowserTab? CreateNewTab(string url = "about:blank", string? title = null,
             bool insertAfterActive = false, bool activate = true)
         {
+            // A window can come back from session restore with no active group (or none at all);
+            // new tabs, Settings and Downloads must still open instead of silently doing nothing.
+            EnsureActiveGroup();
             if (ActiveGroup == null)
                 return null;
 

@@ -258,6 +258,13 @@ jobs:
           $installed = Join-Path $env:ProgramFiles 'OrionX\Orion.exe'
           $p = Start-Process msiexec.exe -ArgumentList "/i $msi /qn /norestart /l*v install.log" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or -not (Test-Path $installed)) { throw "MSI install failed: $($p.ExitCode)" }
+          $desk = @("$env:PUBLIC\Desktop\OrionX.lnk", "$env:USERPROFILE\Desktop\OrionX.lnk") | Where-Object { Test-Path $_ }
+          $menu = @("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\OrionX.lnk", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\OrionX.lnk") | Where-Object { Test-Path $_ }
+          Write-Host "desktop shortcut: $desk"; Write-Host "start menu shortcut: $menu"
+          if (-not $desk) { throw 'MSI did not create a desktop shortcut' }
+          if (-not $menu) { throw 'MSI did not create a Start menu shortcut' }
+          $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut(@($desk)[0])
+          if ($lnk.TargetPath -ne $installed) { throw "Desktop shortcut targets '$($lnk.TargetPath)', expected '$installed'" }
           try {
             $app = Start-Process $installed -ArgumentList '--engine=blink' -WorkingDirectory (Split-Path $installed) -PassThru
             try {

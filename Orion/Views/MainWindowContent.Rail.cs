@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -19,6 +20,10 @@ namespace Orion
         private void InitRail()
         {
             ApplyOrionXLayoutOnce();
+            // Never leave a window with no tab: the strip would be empty and internal pages unreachable.
+            ViewModel.EnsureActiveGroup();
+            if (ViewModel.ActiveGroup != null && !ViewModel.ActiveGroup.Model.FlattenedTabs.Any())
+                CreateNewTab(BrowserTab.StartPageUrl);
             _railTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _railTimer.Tick += (_, _) => UpdateRail();
             _railTimer.Start();

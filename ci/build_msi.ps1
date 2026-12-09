@@ -86,10 +86,17 @@ $xml = @"
         <RegistryValue Root="HKLM" Key="Software\OrionX\Installer" Name="StartMenu" Value="1" Type="integer" KeyPath="yes"/>
       </Component>
     </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopLink" Guid="*">
+        <Shortcut Id="OrionDesktopShortcut" Name="OrionX" Description="OrionX Browser" Target="[#OrionExe]" WorkingDirectory="INSTALLFOLDER"/>
+        <RegistryValue Root="HKLM" Key="Software\OrionX\Installer" Name="DesktopShortcut" Value="1" Type="integer" KeyPath="yes"/>
+      </Component>
+    </StandardDirectory>
     <Feature Id="Main" Title="OrionX" Level="1">
       $components
       <ComponentRef Id="BrowserRegistration"/>
       <ComponentRef Id="StartMenuLink"/>
+      <ComponentRef Id="DesktopLink"/>
     </Feature>
   </Package>
 </Wix>
