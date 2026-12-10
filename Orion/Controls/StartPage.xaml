@@ -50,7 +50,7 @@
 <TextBlock Text="OrionX" FontSize="58" FontWeight="Bold"><TextBlock.Foreground><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FFFFFF" Offset="0"/><GradientStop Color="#C9D6FF" Offset="0.5"/><GradientStop Color="#A9B8F0" Offset="1"/></LinearGradientBrush></TextBlock.Foreground></TextBlock>
 <TextBlock Text="Browser" FontSize="58" FontWeight="Normal" Foreground="#EEF2FF"/>
 </StackPanel>
-<TextBlock FontSize="22" Foreground="#DDE4F7" TextAlignment="Center" TextWrapping="Wrap" Margin="0,-10,0,6"><Run Text="Private"/><Run Text="   •   " Foreground="#8C9BD6"/><Run Text="Secure"/><Run Text="   •   " Foreground="#8C9BD6"/><Run Text="AI Powered"/></TextBlock>
+<TextBlock FontSize="22" Foreground="#DDE4F7" TextAlignment="Center" TextWrapping="Wrap" Margin="0,-10,0,6"><Run Text="Smarter"/><Run Text="   •   " Foreground="#8C9BD6"/><Run Text="Secure"/><Run Text="   •   " Foreground="#8C9BD6"/><Run Text="AI Powered"/></TextBlock>
 <Border MinHeight="80" CornerRadius="40" BorderThickness="2" Padding="22,8,14,8" Background="#CC0E1428">
 <Border.BorderBrush><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#55C8FF" Offset="0"/><GradientStop Color="#A45EFF" Offset="1"/></LinearGradientBrush></Border.BorderBrush>
 <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
